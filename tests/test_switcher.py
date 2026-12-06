@@ -425,6 +425,43 @@ class TestSwitcherAPI(unittest.TestCase):
         m_popen.assert_called_once()
         self.assertEqual(m_popen.call_args[0][0], [fake_exe])
 
+    def test_default_state_path_uses_appdata_on_windows(self):
+        fake_appdata = str(self.root / "Roaming")
+        with (
+            mock.patch.object(main.os, "name", "nt"),
+            mock.patch.dict(main.os.environ, {"APPDATA": fake_appdata}, clear=False),
+        ):
+            resolved = main.get_default_state_path()
+
+        self.assertEqual(
+            resolved,
+            (Path(fake_appdata) / "AntigravitySwitcher" / "local_state.json").resolve(),
+        )
+
+    def test_legacy_local_state_migrates_to_appdata_state_path(self):
+        legacy_file = self.app_dir / "local_state.json"
+        legacy_file.write_text(
+            json.dumps(
+                {
+                    "api_key": "sk-legacy-123",
+                    "default_model": "gemini-4-carbon",
+                    "antigravity_exe_path": "",
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.assertFalse(self.local_state.exists())
+
+        with mock.patch.object(main.psutil, "process_iter", return_value=[]):
+            status = self.api.get_status()
+
+        self.assertEqual(status["api_key"], "sk-legacy-123")
+        self.assertEqual(status["default_model"], "gemini-4-carbon")
+        self.assertTrue(self.local_state.is_file())
+        migrated = json.loads(self.local_state.read_text(encoding="utf-8"))
+        self.assertEqual(migrated["api_key"], "sk-legacy-123")
+        self.assertEqual(migrated["default_model"], "gemini-4-carbon")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

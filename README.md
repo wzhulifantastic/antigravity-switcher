@@ -12,8 +12,16 @@
 - **四态立绘联动**：内置 Gemini 娘立绘（待机 / 中转模式 / 官方直连 / 错误提示），并支持通过同级目录 `ui/assets/*.png` 热替换。
 - **自动 UAC 提权与安全配置读写**：读写 `C:\ProgramData\Antigravity\admin_settings.json`（UTF-8 无 BOM），切回官方模式时自动清理配置与空目录。
 - **智能客户端管理**：
-  - 客户端运行中：记录主程序路径、安全重启客户端（自动排除切换器自身进程）。
+  - 客户端运行中：记录主程序路径、安全重启客户端（自动排除切换器自身进程），并通过桌面 `explorer.exe` 普通用户 Token 降权拉起，避免管理员权限继承导致无法拖入文件。
   - 客户端未运行：通过缓存、Windows 注册表、`PATH`、快捷方式、常见安装路径及软件库自动定位并启动；找不到时可手动启动一次自动捕获记住路径。
+
+## 配置文件路径
+
+- **Antigravity 系统网关配置**：`C:\ProgramData\Antigravity\admin_settings.json`
+  - 切换到米醋中转模式时写入（UTF-8 无 BOM），切回 Google 官方模式时自动删除并清理空目录。
+- **切换器本地状态（API Key / 默认模型 / 客户端路径）**：`%APPDATA%\AntigravitySwitcher\local_state.json`
+  - 实际路径通常为 `C:\Users\<用户名>\AppData\Roaming\AntigravitySwitcher\local_state.json`。
+  - 状态文件独立存放在系统用户目录中，将 `.exe` 放在桌面或任意文件夹都不会在旁边生成杂文件；若同级目录存在旧版 `local_state.json`，首次启动时会自动迁移读取。
 
 ## 技术栈
 

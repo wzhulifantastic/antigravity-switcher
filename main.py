@@ -21,6 +21,7 @@ except ImportError:  # pragma: no cover - non-Windows fallback
     winreg = None  # type: ignore[assignment]
 
 APP_TITLE = "Antigravity Switcher"
+APP_DATA_DIR_NAME = "AntigravitySwitcher"
 WINDOW_WIDTH = 720
 WINDOW_HEIGHT = 460
 
@@ -49,6 +50,19 @@ def get_resource_dir() -> Path:
     if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
         return Path(getattr(sys, "_MEIPASS")).resolve()
     return Path(__file__).resolve().parent
+
+
+def get_default_state_path() -> Path:
+    """Return the per-user state file path under %APPDATA% on Windows."""
+    if os.name == "nt":
+        appdata = os.environ.get("APPDATA", "").strip()
+        if appdata:
+            return (Path(appdata) / APP_DATA_DIR_NAME / "local_state.json").resolve()
+        return (Path.home() / "AppData" / "Roaming" / APP_DATA_DIR_NAME / "local_state.json").resolve()
+
+    xdg_config = os.environ.get("XDG_CONFIG_HOME", "").strip()
+    base = Path(xdg_config) if xdg_config else (Path.home() / ".config")
+    return (base / APP_DATA_DIR_NAME / "local_state.json").resolve()
 
 
 def is_admin() -> bool:
@@ -102,8 +116,9 @@ class SwitcherAPI:
         self._resource_dir = (resource_dir or get_resource_dir()).resolve()
         self._admin_config_path = (admin_config_path or ADMIN_CONFIG_PATH).resolve()
         self._local_state_path = (
-            local_state_path or (self._app_dir / "local_state.json")
+            local_state_path or get_default_state_path()
         ).resolve()
+        self._legacy_local_state_path = (self._app_dir / "local_state.json").resolve()
 
     # ------------------------------------------------------------------
     # Internal helpers (prefixed with _ so pywebview does not expose them)
@@ -135,15 +150,25 @@ class SwitcherAPI:
         return is_proxy, admin_data
 
     def _load_local_state(self) -> dict[str, str]:
-        raw = self._read_json_file(self._local_state_path) or {}
-        api_key = str(raw.get("api_key") or "").strip()
-        default_model = self._normalize_model(raw.get("default_model"))
-        exe_path = str(raw.get("antigravity_exe_path") or "").strip()
-        return {
-            "api_key": api_key,
-            "default_model": default_model,
-            "antigravity_exe_path": exe_path,
+        raw = self._read_json_file(self._local_state_path)
+        migrated_from_legacy = False
+        if raw is None and self._legacy_local_state_path != self._local_state_path:
+            legacy = self._read_json_file(self._legacy_local_state_path)
+            if legacy is not None:
+                raw = legacy
+                migrated_from_legacy = True
+        raw = raw or {}
+        state = {
+            "api_key": str(raw.get("api_key") or "").strip(),
+            "default_model": self._normalize_model(raw.get("default_model")),
+            "antigravity_exe_path": str(raw.get("antigravity_exe_path") or "").strip(),
         }
+        if migrated_from_legacy:
+            try:
+                self._write_json_utf8_no_bom(self._local_state_path, state)
+            except OSError:
+                pass
+        return state
 
     def _save_local_state(
         self,
