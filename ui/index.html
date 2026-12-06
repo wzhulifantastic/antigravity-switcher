@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Antigravity Switcher</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
       --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
@@ -24,6 +23,26 @@
     * {
       box-sizing: border-box;
       -webkit-font-smoothing: antialiased;
+    }
+
+    html {
+      line-height: 1.5;
+    }
+
+    h1,
+    p {
+      margin: 0;
+    }
+
+    button,
+    input,
+    select {
+      margin: 0;
+    }
+
+    svg,
+    img {
+      display: block;
     }
 
     html,
@@ -109,6 +128,62 @@
       display: flex;
       flex-direction: column;
       gap: 15px;
+    }
+
+    /* Header & Brand */
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #3b82f6, #6366f1 60%, #a855f7);
+      box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: #0f172a;
+      line-height: 1.25;
+    }
+
+    .brand-subtitle {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    /* Status Row & Busy Indicator */
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .busy-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #4f46e5;
     }
 
     /* Status Pill */
@@ -236,6 +311,12 @@
       padding: 0 2px;
     }
 
+    .field-meta {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: #94a3b8;
+    }
+
     .field-input-wrap {
       position: relative;
       display: flex;
@@ -333,6 +414,24 @@
       opacity: 0.4;
       cursor: default;
       box-shadow: none;
+    }
+
+    /* Footer */
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 4px;
+      border-top: 1px solid rgba(226, 232, 240, 0.6);
+    }
+
+    .footer-hint {
+      font-size: 11px;
+      color: #64748b;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 240px;
     }
 
     /* Right Character Stage */
@@ -521,6 +620,34 @@
       display: inline;
     }
 
+    .fallback-meta {
+      margin-top: -8px;
+    }
+
+    .fallback-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #1e293b;
+    }
+
+    .fallback-pose-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: #6366f1;
+    }
+
+    .fallback-hint {
+      font-size: 9.5px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
+    .fallback-path-code {
+      color: #64748b;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1em;
+    }
+
     .hidden {
       display: none !important;
     }
@@ -549,12 +676,9 @@
     <!-- Left Control Card -->
     <main class="glass-card">
       <!-- Header -->
-      <div class="flex items-start justify-between gap-2">
-        <div class="flex items-center gap-2.5">
-          <div
-            class="w-9 h-9 rounded-2xl flex items-center justify-center shadow-sm"
-            style="background: linear-gradient(135deg, #3b82f6, #6366f1 60%, #a855f7);"
-          >
+      <div class="card-header">
+        <div class="brand-row">
+          <div class="brand-icon">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
               <path
                 d="M12 2.5C12.8 7.5 16.5 11.2 21.5 12C16.5 12.8 12.8 16.5 12 21.5C11.2 16.5 7.5 12.8 2.5 12C7.5 11.2 11.2 7.5 12 2.5Z"
@@ -563,10 +687,10 @@
             </svg>
           </div>
           <div>
-            <h1 class="text-[16px] font-bold tracking-tight text-slate-900 leading-tight">
+            <h1 class="brand-title">
               Antigravity Switcher
             </h1>
-            <p class="text-[11px] text-slate-500 mt-0.5">
+            <p class="brand-subtitle">
               米醋中转 &amp; Google 官方一键切换
             </p>
           </div>
@@ -574,12 +698,12 @@
       </div>
 
       <!-- Status Pill -->
-      <div class="flex items-center justify-between">
+      <div class="status-row">
         <div id="statusPill" class="status-pill is-official">
           <span class="status-dot"></span>
           <span id="statusText">当前：Google 官方直连</span>
         </div>
-        <div id="busyBadge" class="hidden flex items-center gap-1.5 text-[11.5px] font-medium text-indigo-600">
+        <div id="busyBadge" class="busy-badge hidden">
           <span class="spinner"></span>
           <span>正在切换...</span>
         </div>
@@ -621,7 +745,7 @@
       <div class="field-group">
         <div class="field-label-row">
           <label for="apiKeyInput">米醋 API Key</label>
-          <span class="text-[10.5px] font-medium text-slate-400">本地自动记忆</span>
+          <span class="field-meta">本地自动记忆</span>
         </div>
         <div class="field-input-wrap">
           <input
@@ -656,7 +780,7 @@
       <div class="field-group">
         <div class="field-label-row">
           <label for="modelSelect">默认模型 (defaultModelId)</label>
-          <span class="text-[10.5px] font-medium text-slate-400">GenAI 协议</span>
+          <span class="field-meta">GenAI 协议</span>
         </div>
         <div class="field-input-wrap">
           <select id="modelSelect" class="apple-select">
@@ -672,8 +796,8 @@
       </div>
 
       <!-- Footer bar -->
-      <div class="flex items-center justify-between pt-1 border-t border-slate-200/60">
-        <span id="footerHint" class="text-[11px] text-slate-500 truncate max-w-[240px]">
+      <div class="card-footer">
+        <span id="footerHint" class="footer-hint">
           目标：C:\ProgramData\Antigravity
         </span>
         <button id="applyProxyBtn" type="button" class="apply-btn">
@@ -811,13 +935,13 @@
             <!-- Iconic Gemini 4-point star hairclip -->
             <path d="M74 52 C75.2 60 79 63.8 87 65 C79 66.2 75.2 70 74 78 C72.8 70 69 66.2 61 65 C69 63.8 72.8 60 74 52 Z" fill="url(#starGrad)" stroke="#FFFFFF" stroke-width="1.6" />
           </svg>
-          <div class="-mt-2">
-            <div class="text-[13px] font-bold text-slate-800">Gemini 娘</div>
-            <div id="fallbackPoseLabel" class="text-[11px] font-medium text-indigo-500">
+          <div class="fallback-meta">
+            <div class="fallback-name">Gemini 娘</div>
+            <div id="fallbackPoseLabel" class="fallback-pose-label">
               星海领航员 · 待命中
             </div>
-            <div class="text-[9.5px] text-slate-400 mt-0.5">
-              可替换 <code id="fallbackPathHint" class="text-slate-500">ui/assets/idle.png</code>
+            <div class="fallback-hint">
+              可替换 <code id="fallbackPathHint" class="fallback-path-code">ui/assets/idle.png</code>
             </div>
           </div>
         </div>

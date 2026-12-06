@@ -8,12 +8,21 @@
 
 ## 主要特性
 
-- **苹果风格毛玻璃 UI**：固定 `720×460` 窗口，macOS 分段切换控制器，API Key 掩码/明文切换，预设模型下拉选择。
+- **苹果风格毛玻璃 UI**：固定 `720×460` 窗口，纯离线标准 CSS（无外部 CDN 依赖），macOS 分段切换控制器，API Key 掩码/明文切换，预设模型下拉选择。
 - **四态立绘联动**：内置 Gemini 娘立绘（待机 / 中转模式 / 官方直连 / 错误提示），并支持通过同级目录 `ui/assets/*.png` 热替换。
 - **自动 UAC 提权与安全配置读写**：读写 `C:\ProgramData\Antigravity\admin_settings.json`（UTF-8 无 BOM），切回官方模式时自动清理配置与空目录。
 - **智能客户端管理**：
   - 客户端运行中：记录主程序路径、安全重启客户端（自动排除切换器自身进程）。
   - 客户端未运行：通过缓存、Windows 注册表、`PATH`、快捷方式、常见安装路径及软件库自动定位并启动；找不到时可手动启动一次自动捕获记住路径。
+
+## 技术栈
+
+- **桌面容器与后端**：Python 3 + [`pywebview`](https://pywebview.flowrl.com/)（Windows 下经由 `pythonnet` / `clr_loader` 调用系统原生 Edge WebView2，通过 JS Bridge 与前端通信）
+- **前端界面**：原生 HTML5 + 标准 CSS3 + Vanilla JavaScript（完全内联、零外部 CDN 依赖，支持断网离线运行；内置 SVG 兜底立绘）
+- **系统与进程管理**：
+  - [`psutil`](https://github.com/giampaolo/psutil)：客户端进程探测、重启与磁盘分区扫描
+  - Windows 原生能力：`ctypes`（Win32 UAC 权限检测与提权）、`winreg`（注册表软件路径探测）、PowerShell `WScript.Shell`（`.lnk` 快捷方式目标解析）
+- **测试、打包与 CI/CD**：Python `unittest` + `PyInstaller`（单文件 `.exe` 与 UAC 清单嵌入）+ GitHub Actions（自动测试、构建与 Releases 发版）
 
 ## 目录结构
 
