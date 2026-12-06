@@ -462,6 +462,26 @@ class TestSwitcherAPI(unittest.TestCase):
         self.assertEqual(migrated["api_key"], "sk-legacy-123")
         self.assertEqual(migrated["default_model"], "gemini-4-carbon")
 
+    def test_launch_unelevated_windows_delegates_to_explorer(self):
+        fake_explorer = self.root / "explorer.exe"
+        fake_explorer.write_bytes(b"MZ")
+        fake_exe = str(self.root / "Antigravity" / "Antigravity.exe")
+
+        with (
+            mock.patch.object(main.os, "name", "nt"),
+            mock.patch.object(main.shutil, "which", return_value=str(fake_explorer)),
+            mock.patch.object(main.subprocess, "Popen") as m_popen,
+        ):
+            ok = self.api._launch_unelevated_windows(fake_exe)
+
+        self.assertTrue(ok)
+        m_popen.assert_called_once()
+        self.assertEqual(m_popen.call_args[0][0], [str(fake_explorer), fake_exe])
+
+    def test_launch_unelevated_windows_skips_comma_path(self):
+        with mock.patch.object(main.os, "name", "nt"):
+            self.assertFalse(self.api._launch_unelevated_windows(r"C:\Apps,Inc\Antigravity.exe"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

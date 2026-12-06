@@ -12,7 +12,7 @@
 - **四态立绘联动**：内置 Gemini 娘立绘（待机 / 中转模式 / 官方直连 / 错误提示），并支持通过同级目录 `ui/assets/*.png` 热替换。
 - **自动 UAC 提权与安全配置读写**：读写 `C:\ProgramData\Antigravity\admin_settings.json`（UTF-8 无 BOM），切回官方模式时自动清理配置与空目录。
 - **智能客户端管理**：
-  - 客户端运行中：记录主程序路径、安全重启客户端（自动排除切换器自身进程），并通过桌面 `explorer.exe` 普通用户 Token 降权拉起，避免管理员权限继承导致无法拖入文件。
+  - 客户端运行中：记录主程序路径、安全重启客户端（自动排除切换器自身进程），并通过 `explorer.exe` 委托降权拉起，避免管理员权限继承导致无法拖入文件。
   - 客户端未运行：通过缓存、Windows 注册表、`PATH`、快捷方式、常见安装路径及软件库自动定位并启动；找不到时可手动启动一次自动捕获记住路径。
 
 ## 配置文件路径
@@ -29,7 +29,7 @@
 - **前端界面**：原生 HTML5 + 标准 CSS3 + Vanilla JavaScript（完全内联、零外部 CDN 依赖，支持断网离线运行；内置 SVG 兜底立绘）
 - **系统与进程管理**：
   - [`psutil`](https://github.com/giampaolo/psutil)：客户端进程探测、重启与磁盘分区扫描
-  - Windows 原生能力：`ctypes`（Win32 UAC 权限检测与提权）、`winreg`（注册表软件路径探测）、PowerShell `WScript.Shell`（`.lnk` 快捷方式目标解析）
+  - Windows 原生能力：`ctypes`（Win32 UAC 权限检测与提权）、`winreg`（注册表软件路径探测）、纯 Python `.lnk` 快捷方式二进制解析与 `explorer.exe` 降权启动
 - **测试、打包与 CI/CD**：Python `unittest` + `PyInstaller`（单文件 `.exe` 与 UAC 清单嵌入）+ GitHub Actions（自动测试、构建与 Releases 发版）
 
 ## 目录结构
