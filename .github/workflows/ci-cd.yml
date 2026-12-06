@@ -29,10 +29,10 @@ jobs:
           cache: "pip"
           cache-dependency-path: "requirements.txt"
 
-      - name: Install dependencies
+      - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pyinstaller
+          pip install -r requirements.txt
 
       - name: Run syntax checks, unit tests, and UI check
         run: |
@@ -40,30 +40,23 @@ jobs:
           python -m unittest discover -s tests -v
           python scripts/verify_ci.py --ui
 
-      - name: Build single-file executable with PyInstaller
+      - name: Install PyInstaller and build executable
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         run: |
+          pip install pyinstaller
           python -m PyInstaller --noconfirm --clean AntigravitySwitcher.spec
 
       - name: Verify packaged executable contents and UAC manifest
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         run: |
           python scripts/verify_ci.py --exe
 
-      - name: Package ZIP archive and SHA256 checksums
-        run: |
-          Compress-Archive -Path "dist\AntigravitySwitcher.exe" -DestinationPath "dist\AntigravitySwitcher-Windows-x64.zip" -Force
-          $hashExe = (Get-FileHash "dist\AntigravitySwitcher.exe" -Algorithm SHA256).Hash.ToLower()
-          $hashZip = (Get-FileHash "dist\AntigravitySwitcher-Windows-x64.zip" -Algorithm SHA256).Hash.ToLower()
-          "$hashExe  AntigravitySwitcher.exe`r`n$hashZip  AntigravitySwitcher-Windows-x64.zip" | Out-File -FilePath "dist\SHA256SUMS.txt" -Encoding ascii
-          Get-Content "dist\SHA256SUMS.txt"
-
-      - name: Upload build artifacts
+      - name: Upload build artifact (manual run)
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: AntigravitySwitcher-Windows-x64
-          path: |
-            dist/AntigravitySwitcher.exe
-            dist/AntigravitySwitcher-Windows-x64.zip
-            dist/SHA256SUMS.txt
+          path: dist/AntigravitySwitcher.exe
           retention-days: 14
 
       - name: Publish GitHub Release on version tag
@@ -71,7 +64,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: |
-            dist/AntigravitySwitcher.exe
-            dist/AntigravitySwitcher-Windows-x64.zip
-            dist/SHA256SUMS.txt
+          files: dist/AntigravitySwitcher.exe

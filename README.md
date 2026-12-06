@@ -42,5 +42,6 @@ python -m PyInstaller --noconfirm --clean AntigravitySwitcher.spec
 
 ## CI/CD 自动化说明
 
-- **CI（每次 Push / Pull Request / 手动触发）**：在 `windows-latest` 上自动运行语法检查、单元测试、PyInstaller 打包与产物校验，并上传构建包到 Actions Artifacts。
-- **CD（推送 `v*` 标签，例如 `git tag v1.0.0 && git push --tags`）**：自动打包 `.exe` 与 `.zip`、生成 `SHA256SUMS.txt` 并发布到 GitHub Releases。
+- **CI（每次 Push / Pull Request）**：在 `windows-latest` 上快速运行语法检查、单元测试与 UI 校验（不打包、不占 Artifact 存储）。
+- **手动打包（Actions → `Run workflow`）**：运行测试并打包单文件 `AntigravitySwitcher.exe` 上传至 Artifacts 供下载。
+- **CD（推送 `v*` 标签，例如 `git tag v1.0.0 && git push --tags`）**：运行测试、打包单文件 `AntigravitySwitcher.exe` 并直接发布到 GitHub Releases。
