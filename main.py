@@ -30,11 +30,9 @@ MICU_GATEWAY_URL = "https://www.micuapi.ai"
 DEFAULT_MODEL = "gemini-4-neon"
 PRESET_MODELS = [
     "gemini-4-neon",
-    "gemini-4-argon",
     "gemini-4-hydrogen",
     "gemini-4-carbon",
     "gemini-3.1-pro",
-    "gemini-3.8-flash",
 ]
 PORTRAIT_NAMES = ("idle", "proxy_mode", "official_mode", "error")
 
@@ -126,10 +124,20 @@ class SwitcherAPI:
         serialized = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
         path.write_text(serialized, encoding="utf-8", newline="\n")
 
+    def _normalize_model(self, model: str | None) -> str:
+        cleaned = str(model or "").strip()
+        return cleaned if cleaned in PRESET_MODELS else DEFAULT_MODEL
+
+    def _get_admin_mode_info(self) -> tuple[bool, dict[str, Any] | None]:
+        admin_data = self._read_json_file(self._admin_config_path)
+        gateway = admin_data.get("gateway") if isinstance(admin_data, dict) else None
+        is_proxy = isinstance(gateway, dict) and gateway.get("enabled") is True
+        return is_proxy, admin_data
+
     def _load_local_state(self) -> dict[str, str]:
         raw = self._read_json_file(self._local_state_path) or {}
         api_key = str(raw.get("api_key") or "").strip()
-        default_model = str(raw.get("default_model") or DEFAULT_MODEL).strip() or DEFAULT_MODEL
+        default_model = self._normalize_model(raw.get("default_model"))
         exe_path = str(raw.get("antigravity_exe_path") or "").strip()
         return {
             "api_key": api_key,
@@ -148,7 +156,7 @@ class SwitcherAPI:
         if api_key is not None:
             state["api_key"] = api_key.strip()
         if default_model is not None:
-            state["default_model"] = default_model.strip() or DEFAULT_MODEL
+            state["default_model"] = self._normalize_model(default_model)
         if antigravity_exe_path is not None:
             state["antigravity_exe_path"] = antigravity_exe_path.strip()
         self._write_json_utf8_no_bom(self._local_state_path, state)
@@ -741,13 +749,26 @@ class SwitcherAPI:
             "exe_path": valid_cached,
         }
 
+    def save_draft_settings(self, api_key: str, model: str = DEFAULT_MODEL) -> dict[str, Any]:
+        """Persist API key and model selection to local_state.json without touching IDE or admin config."""
+        try:
+            saved = self._save_local_state(
+                api_key=str(api_key or "").strip(),
+                default_model=self._normalize_model(model),
+            )
+        except Exception as exc:
+            return {"ok": False, "error": f"保存本地草稿失败：{exc}"}
+        return {
+            "ok": True,
+            "api_key": saved["api_key"],
+            "default_model": saved["default_model"],
+        }
+
     def get_status(self) -> dict[str, Any]:
         """Return current mode, saved settings, preset models, and resolved portrait URIs."""
-        admin_data = self._read_json_file(self._admin_config_path)
+        is_proxy, admin_data = self._get_admin_mode_info()
         gateway = admin_data.get("gateway") if isinstance(admin_data, dict) else None
         models_cfg = admin_data.get("models") if isinstance(admin_data, dict) else None
-
-        is_proxy = isinstance(gateway, dict) and gateway.get("enabled") is True
         mode = "proxy" if is_proxy else "official"
 
         state = self._load_local_state()
@@ -770,7 +791,7 @@ class SwitcherAPI:
             and isinstance(models_cfg, dict)
             and models_cfg.get("defaultModelId")
         ):
-            default_model = str(models_cfg.get("defaultModelId")).strip() or DEFAULT_MODEL
+            default_model = self._normalize_model(models_cfg.get("defaultModelId"))
 
         return {
             "ok": True,
@@ -784,7 +805,7 @@ class SwitcherAPI:
         }
 
     def switch_to_proxy(self, api_key: str, model: str = DEFAULT_MODEL) -> dict[str, Any]:
-        """Enable Micu API proxy mode, persist state, and restart Antigravity if running."""
+        """Enable Micu API proxy mode, persist state, and restart or launch Antigravity when needed."""
         cleaned_key = str(api_key or "").strip()
         if not cleaned_key:
             return {
@@ -792,10 +813,46 @@ class SwitcherAPI:
                 "error": "请先填写米醋 API Key 再切换中转模式！",
             }
 
-        cleaned_model = str(model or "").strip() or DEFAULT_MODEL
+        cleaned_model = self._normalize_model(model)
 
         try:
             self._save_local_state(api_key=cleaned_key, default_model=cleaned_model)
+
+            is_proxy, admin_data = self._get_admin_mode_info()
+            gateway = admin_data.get("gateway") if isinstance(admin_data, dict) else {}
+            models_cfg = admin_data.get("models") if isinstance(admin_data, dict) else {}
+            config_matches = (
+                is_proxy
+                and isinstance(gateway, dict)
+                and gateway.get("url") == MICU_GATEWAY_URL
+                and gateway.get("apiKey") == cleaned_key
+                and gateway.get("wireProtocol") == "genai"
+                and isinstance(models_cfg, dict)
+                and models_cfg.get("defaultModelId") == cleaned_model
+            )
+
+            targets, exe_candidates = self._scan_running_antigravity()
+            if config_matches and targets:
+                primary = self._select_primary_exe(exe_candidates)
+                if self._is_valid_antigravity_exe(primary):
+                    resolved = str(Path(primary).resolve())
+                    self._save_local_state(antigravity_exe_path=resolved)
+                else:
+                    resolved = self._load_local_state().get("antigravity_exe_path", "")
+                return {
+                    "ok": True,
+                    "mode": "proxy",
+                    "api_key": cleaned_key,
+                    "default_model": cleaned_model,
+                    "already_active": True,
+                    "client_running": True,
+                    "restarted": False,
+                    "launched": False,
+                    "need_manual_locate": False,
+                    "exe_path": resolved,
+                    "message": "不好意思，现在已经是米醋中转模式且客户端已经打开了喵~ 配置也没有变化，不用重启哦！",
+                }
+
             config_payload = {
                 "gateway": {
                     "enabled": True,
@@ -809,6 +866,7 @@ class SwitcherAPI:
             }
             self._write_json_utf8_no_bom(self._admin_config_path, config_payload)
             restart_result = self._restart_antigravity_if_running()
+            restart_result.setdefault("already_active", False)
         except PermissionError:
             return {
                 "ok": False,
@@ -829,21 +887,45 @@ class SwitcherAPI:
         }
 
     def switch_to_official(self) -> dict[str, Any]:
-        """Restore Google official mode by removing admin_settings.json and restarting IDE."""
+        """Restore Google official mode or launch official client if closed without needless restart."""
         try:
-            if self._admin_config_path.exists():
-                self._admin_config_path.unlink()
+            is_proxy, _ = self._get_admin_mode_info()
+            targets, exe_candidates = self._scan_running_antigravity()
 
-            parent_dir = self._admin_config_path.parent
-            if parent_dir.is_dir():
-                try:
-                    if not any(parent_dir.iterdir()):
-                        parent_dir.rmdir()
-                except OSError:
-                    # Directory may still hold unrelated files or be locked; safe to ignore.
-                    pass
+            if not is_proxy and targets:
+                primary = self._select_primary_exe(exe_candidates)
+                if self._is_valid_antigravity_exe(primary):
+                    resolved = str(Path(primary).resolve())
+                    self._save_local_state(antigravity_exe_path=resolved)
+                else:
+                    resolved = self._load_local_state().get("antigravity_exe_path", "")
+                return {
+                    "ok": True,
+                    "mode": "official",
+                    "already_active": True,
+                    "client_running": True,
+                    "restarted": False,
+                    "launched": False,
+                    "need_manual_locate": False,
+                    "exe_path": resolved,
+                    "message": "不好意思，现在已经是 Google 官方直连模式且客户端已经打开了喵~ 不用重启哦！",
+                }
+
+            if is_proxy:
+                if self._admin_config_path.exists():
+                    self._admin_config_path.unlink()
+
+                parent_dir = self._admin_config_path.parent
+                if parent_dir.is_dir():
+                    try:
+                        if not any(parent_dir.iterdir()):
+                            parent_dir.rmdir()
+                    except OSError:
+                        # Directory may still hold unrelated files or be locked; safe to ignore.
+                        pass
 
             restart_result = self._restart_antigravity_if_running()
+            restart_result["already_active"] = not is_proxy
         except PermissionError:
             return {
                 "ok": False,

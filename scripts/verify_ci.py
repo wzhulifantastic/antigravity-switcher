@@ -12,18 +12,22 @@ def check_ui() -> None:
     html = html_path.read_text(encoding="utf-8")
     required_tokens = [
         "gemini-4-neon",
-        "gemini-4-argon",
         "gemini-4-hydrogen",
         "gemini-4-carbon",
         "gemini-3.1-pro",
-        "gemini-3.8-flash",
+        "::-ms-reveal",
         "api.get_status",
+        "api.save_draft_settings",
         "api.switch_to_proxy",
         "api.switch_to_official",
         "api.capture_running_client",
     ]
     for token in required_tokens:
         assert token in html, f"Missing token in ui/index.html: {token}"
+
+    for removed in ("gemini-4-argon", "gemini-3.8-flash"):
+        assert removed not in html, f"Removed model still present in ui/index.html: {removed}"
+
     print("UI & bridge sanity check passed.")
 
 

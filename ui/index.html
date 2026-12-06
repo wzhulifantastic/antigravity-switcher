@@ -249,13 +249,19 @@
       border-radius: 12px;
       border: 1px solid rgba(148, 163, 184, 0.28);
       background: rgba(255, 255, 255, 0.84);
-      padding: 0 38px 0 12px;
+      padding: 0 40px 0 12px;
       font-family: var(--font-sans);
       font-size: 13px;
       color: var(--ink-primary);
       outline: none;
       transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
       user-select: text;
+    }
+
+    /* Hide Edge / WebView2 built-in password reveal & clear controls so only our eye button shows */
+    .apple-input::-ms-reveal,
+    .apple-input::-ms-clear {
+      display: none;
     }
 
     .apple-input::placeholder {
@@ -655,11 +661,9 @@
         <div class="field-input-wrap">
           <select id="modelSelect" class="apple-select">
             <option value="gemini-4-neon">gemini-4-neon</option>
-            <option value="gemini-4-argon">gemini-4-argon</option>
             <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
             <option value="gemini-4-carbon">gemini-4-carbon</option>
             <option value="gemini-3.1-pro">gemini-3.1-pro</option>
-            <option value="gemini-3.8-flash">gemini-3.8-flash</option>
           </select>
           <svg class="select-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
             <polyline points="6 9 12 15 18 9"></polyline>
@@ -672,7 +676,7 @@
         <span id="footerHint" class="text-[11px] text-slate-500 truncate max-w-[240px]">
           目标：C:\ProgramData\Antigravity
         </span>
-        <button id="applyProxyBtn" type="button" class="apply-btn" disabled>
+        <button id="applyProxyBtn" type="button" class="apply-btn">
           更新并应用
         </button>
       </div>
@@ -693,7 +697,7 @@
         />
 
         <!-- Elegant 3-pose Gemini-chan SVG fallback when portrait PNG is absent -->
-        <div id="characterFallback" class="portrait-fallback" data-pose="idle">
+        <div id="characterFallback" class="portrait-fallback hidden" data-pose="idle">
           <svg class="gemini-svg" viewBox="0 0 220 240" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Gemini 娘">
             <defs>
               <linearGradient id="hairGrad" x1="110" y1="18" x2="110" y2="210" gradientUnits="userSpaceOnUse">
@@ -823,8 +827,16 @@
 
   <script>
     (function () {
+      const PRESET_MODELS = [
+        "gemini-4-neon",
+        "gemini-4-hydrogen",
+        "gemini-4-carbon",
+        "gemini-3.1-pro",
+      ];
+
       const state = {
-        mode: "official",
+        activeMode: "official",
+        selectedTab: "official",
         savedApiKey: "",
         savedModel: "gemini-4-neon",
         exePath: "",
@@ -876,24 +888,12 @@
       }
 
       function ensureModelOption(modelId) {
-        if (!modelId) return;
-        const exists = Array.from(el.modelSelect.options).some((opt) => opt.value === modelId);
-        if (!exists) {
-          const opt = document.createElement("option");
-          opt.value = modelId;
-          opt.textContent = modelId;
-          el.modelSelect.appendChild(opt);
-        }
-        el.modelSelect.value = modelId;
+        const target = PRESET_MODELS.includes(modelId) ? modelId : "gemini-4-neon";
+        el.modelSelect.value = target;
       }
 
-      function updateDirtyState() {
-        const currentKey = el.apiKeyInput.value.trim();
-        const currentModel = el.modelSelect.value;
-        const isDirty =
-          state.mode === "proxy" &&
-          (currentKey !== state.savedApiKey || currentModel !== state.savedModel);
-        el.applyProxyBtn.disabled = state.busy || !isDirty;
+      function updateApplyButtonState() {
+        el.applyProxyBtn.disabled = state.busy;
       }
 
       function setBusy(busy) {
@@ -903,20 +903,24 @@
         el.btnProxy.disabled = busy;
         el.apiKeyInput.disabled = busy;
         el.modelSelect.disabled = busy;
-        updateDirtyState();
+        updateApplyButtonState();
       }
 
-      function setModeVisuals(mode) {
-        state.mode = mode;
+      function setSelectedTabVisuals(tab) {
+        state.selectedTab = tab;
+        el.segmented.setAttribute("data-active", tab);
+        const isProxyTab = tab === "proxy";
+        el.btnProxy.classList.toggle("active", isProxyTab);
+        el.btnProxy.setAttribute("aria-selected", String(isProxyTab));
+        el.btnOfficial.classList.toggle("active", !isProxyTab);
+        el.btnOfficial.setAttribute("aria-selected", String(!isProxyTab));
+      }
+
+      function setActiveModeVisuals(mode) {
+        state.activeMode = mode;
         el.body.setAttribute("data-mode", mode);
-        el.segmented.setAttribute("data-active", mode);
 
         const isProxy = mode === "proxy";
-        el.btnProxy.classList.toggle("active", isProxy);
-        el.btnProxy.setAttribute("aria-selected", String(isProxy));
-        el.btnOfficial.classList.toggle("active", !isProxy);
-        el.btnOfficial.setAttribute("aria-selected", String(!isProxy));
-
         el.statusPill.classList.toggle("is-proxy", isProxy);
         el.statusPill.classList.toggle("is-official", !isProxy);
         el.statusText.textContent = isProxy
@@ -927,7 +931,40 @@
           ? (isProxy ? "网关：micuapi.ai · 已记住客户端路径" : "直连模式 · 已记住客户端路径")
           : (isProxy ? "网关：https://www.micuapi.ai (genai)" : "直连模式：无覆盖配置文件");
 
-        updateDirtyState();
+        updateApplyButtonState();
+      }
+
+      async function saveDraftQuietly() {
+        const api = getApi();
+        const currentKey = el.apiKeyInput.value.trim();
+        const currentModel = el.modelSelect.value;
+        state.savedApiKey = currentKey;
+        state.savedModel = currentModel;
+        if (!api || typeof api.save_draft_settings !== "function") return;
+        try {
+          await api.save_draft_settings(currentKey, currentModel);
+        } catch (_) {
+          // Non-fatal draft persistence
+        }
+      }
+
+      function handleTabSelect(tab) {
+        if (state.busy || state.selectedTab === tab) return;
+        setSelectedTabVisuals(tab);
+        saveDraftQuietly();
+
+        const targetLabel = tab === "proxy" ? "米醋 API 中转" : "Google 官方直连";
+        if (tab !== state.activeMode) {
+          showBubble(
+            `已切到「${targetLabel}」页面（密钥已保存，不会重启客户端），点击右下角「更新并应用」即可切换喵~`,
+            tab
+          );
+        } else {
+          showBubble(
+            `当前正处于「${targetLabel}」模式，点「更新并应用」可检查或拉起客户端喵~`,
+            tab
+          );
+        }
       }
 
       function stopClientWatcher() {
@@ -954,12 +991,12 @@
             if (cap && cap.captured && cap.exe_path) {
               state.exePath = cap.exe_path;
               stopClientWatcher();
-              setModeVisuals(state.mode);
+              setActiveModeVisuals(state.activeMode);
               if (announceCapture) {
-                setCharacterPose(state.mode === "proxy" ? "proxy_mode" : "official_mode");
+                setCharacterPose(state.activeMode === "proxy" ? "proxy_mode" : "official_mode");
                 showBubble(
                   "抓到啦！已记住 Antigravity 安装位置，以后未运行时切换模式也能自动打开~",
-                  state.mode === "proxy" ? "proxy" : "official"
+                  state.activeMode === "proxy" ? "proxy" : "official"
                 );
               }
             }
@@ -1047,10 +1084,7 @@
         imgLoader.src = resolvedSrc;
       }
 
-      async function handleSwitchToProxy(forceApply) {
-        if (state.busy) return;
-        if (!forceApply && state.mode === "proxy") return;
-
+      async function applyProxyMode() {
         const apiKey = el.apiKeyInput.value.trim();
         const model = el.modelSelect.value;
 
@@ -1067,7 +1101,7 @@
         }
 
         setBusy(true);
-        showBubble("正在写入米醋中转配置并检查客户端进程...", "proxy");
+        showBubble("正在检查当前状态并同步米醋中转配置...", "proxy");
 
         try {
           const res = await api.switch_to_proxy(apiKey, model);
@@ -1079,16 +1113,26 @@
           state.savedApiKey = res.api_key || apiKey;
           state.savedModel = res.default_model || model;
           if (res.exe_path) state.exePath = res.exe_path;
-          setModeVisuals("proxy");
-          setCharacterPose("proxy_mode");
+          setActiveModeVisuals("proxy");
+          setSelectedTabVisuals("proxy");
 
-          if (res.client_running && res.restarted) {
+          if (res.already_active && res.client_running) {
             stopClientWatcher();
+            setCharacterPose("idle");
+            showBubble(
+              res.message || "不好意思，现在已经是米醋中转模式且客户端已经打开了喵~ 不用重启哦！",
+              "proxy"
+            );
+          } else if (res.client_running && res.restarted) {
+            stopClientWatcher();
+            setCharacterPose("proxy_mode");
             showBubble("米醋 VIP 通道已接管！1.4 折算力随便造，Antigravity 正在重启~", "proxy");
           } else if (res.launched) {
             stopClientWatcher();
+            setCharacterPose("proxy_mode");
             showBubble("米醋 VIP 通道已接管！检测到客户端未运行，已为你自动打开 Antigravity~", "proxy");
           } else if (res.need_manual_locate) {
+            setCharacterPose("proxy_mode");
             showBubble(
               "米醋配置已生效！没搜到客户端安装地址，请手动打开一次 Antigravity，我会自动记住它~",
               "proxy"
@@ -1096,6 +1140,7 @@
             el.footerHint.textContent = "等待手动打开客户端以记录路径...";
             startClientWatcher(true);
           } else {
+            setCharacterPose("proxy_mode");
             showBubble(
               `米醋 VIP 通道已接管！1.4 折算力随便造~（${res.message || "配置已生效"}）`,
               "proxy"
@@ -1108,17 +1153,16 @@
         }
       }
 
-      async function handleSwitchToOfficial() {
-        if (state.busy || state.mode === "official") return;
-
+      async function applyOfficialMode() {
         const api = getApi();
         if (!api) {
           showBubble("未连接到 Python 后端，请通过 main.py 启动程序。", "error");
           return;
         }
 
+        await saveDraftQuietly();
         setBusy(true);
-        showBubble("正在清理中转配置并恢复 Google 官方直连...", "official");
+        showBubble("正在检查当前通道和 Antigravity 运行状态...", "official");
 
         try {
           const res = await api.switch_to_official();
@@ -1128,23 +1172,39 @@
           }
 
           if (res.exe_path) state.exePath = res.exe_path;
-          setModeVisuals("official");
-          setCharacterPose("official_mode");
+          setActiveModeVisuals("official");
+          setSelectedTabVisuals("official");
 
-          if (res.client_running && res.restarted) {
+          if (res.already_active && res.client_running) {
             stopClientWatcher();
+            setCharacterPose("idle");
+            showBubble(
+              res.message || "不好意思，现在已经是 Google 官方直连模式且客户端已经打开了喵~ 不用重启哦！",
+              "official"
+            );
+          } else if (res.client_running && res.restarted) {
+            stopClientWatcher();
+            setCharacterPose("official_mode");
             showBubble("已切回 Google 官方直连，配置文件清理完毕！Antigravity 正在重启。", "official");
           } else if (res.launched) {
             stopClientWatcher();
-            showBubble("已切回 Google 官方直连，已为你自动打开 Antigravity！", "official");
-          } else if (res.need_manual_locate) {
+            setCharacterPose("official_mode");
             showBubble(
-              "已切回官方直连！没搜到客户端安装地址，请手动打开一次 Antigravity，我会自动记住它~",
+              res.already_active
+                ? "当前已是 Google 官方直连，检测到客户端未打开，已为你启动 Antigravity 喵~"
+                : "已切回 Google 官方直连，已为你自动打开 Antigravity！",
+              "official"
+            );
+          } else if (res.need_manual_locate) {
+            setCharacterPose("official_mode");
+            showBubble(
+              "官方直连已就绪！没搜到客户端安装地址，请手动打开一次 Antigravity，我会自动记住它~",
               "official"
             );
             el.footerHint.textContent = "等待手动打开客户端以记录路径...";
             startClientWatcher(true);
           } else {
+            setCharacterPose("official_mode");
             showBubble(
               `已切回 Google 官方直连，配置文件清理完毕！（${res.message || "配置已生效"}）`,
               "official"
@@ -1154,6 +1214,15 @@
           showBubble(`发生异常：${err && err.message ? err.message : String(err)}`, "error");
         } finally {
           setBusy(false);
+        }
+      }
+
+      async function handleApplyClick() {
+        if (state.busy) return;
+        if (state.selectedTab === "proxy") {
+          await applyProxyMode();
+        } else {
+          await applyOfficialMode();
         }
       }
 
@@ -1177,18 +1246,23 @@
 
           state.assets = res.assets || state.assets;
           state.savedApiKey = res.api_key || "";
-          state.savedModel = res.default_model || "gemini-4-neon";
+          state.savedModel = PRESET_MODELS.includes(res.default_model)
+            ? res.default_model
+            : "gemini-4-neon";
           state.exePath = res.antigravity_exe_path || "";
 
           el.apiKeyInput.value = state.savedApiKey;
           ensureModelOption(state.savedModel);
-          setModeVisuals(res.mode === "proxy" ? "proxy" : "official");
+
+          const initialMode = res.mode === "proxy" ? "proxy" : "official";
+          setActiveModeVisuals(initialMode);
+          setSelectedTabVisuals(initialMode);
 
           if (!state.exePath) {
             startClientWatcher(false);
           }
 
-          if (res.mode === "proxy") {
+          if (initialMode === "proxy") {
             setCharacterPose("proxy_mode");
             showBubble("欢迎回来！当前正通过米醋 VIP 通道高速连接，随时可以切换哦~", "proxy");
           } else {
@@ -1202,13 +1276,13 @@
         }
       }
 
-      // Event bindings
-      el.btnOfficial.addEventListener("click", handleSwitchToOfficial);
-      el.btnProxy.addEventListener("click", () => handleSwitchToProxy(false));
-      el.applyProxyBtn.addEventListener("click", () => handleSwitchToProxy(true));
+      // Event bindings: Tabs switch view & save draft ONLY; "更新并应用" applies & restarts/launches
+      el.btnOfficial.addEventListener("click", () => handleTabSelect("official"));
+      el.btnProxy.addEventListener("click", () => handleTabSelect("proxy"));
+      el.applyProxyBtn.addEventListener("click", handleApplyClick);
 
-      el.apiKeyInput.addEventListener("input", updateDirtyState);
-      el.modelSelect.addEventListener("change", updateDirtyState);
+      el.apiKeyInput.addEventListener("blur", saveDraftQuietly);
+      el.modelSelect.addEventListener("change", saveDraftQuietly);
 
       el.toggleKeyBtn.addEventListener("click", () => {
         const isPassword = el.apiKeyInput.type === "password";
