@@ -171,6 +171,7 @@ class TestSwitcherAPI(unittest.TestCase):
         with (
             mock.patch.object(main.psutil, "process_iter", return_value=[]),
             mock.patch.object(self.api, "_search_registry_for_antigravity", return_value=str(fake_exe)),
+            mock.patch.object(self.api, "_launch_unelevated_windows", return_value=False),
             mock.patch.object(main.subprocess, "Popen") as m_popen,
         ):
             res = self.api.switch_to_proxy("sk-auto-launch", "gemini-4-neon")
@@ -216,6 +217,7 @@ class TestSwitcherAPI(unittest.TestCase):
         with (
             mock.patch.object(main.psutil, "process_iter", return_value=[]),
             self._patch_no_discovery(),
+            mock.patch.object(self.api, "_launch_unelevated_windows", return_value=False),
             mock.patch.object(main.subprocess, "Popen") as m_popen,
         ):
             res = self.api.switch_to_official()
@@ -266,6 +268,7 @@ class TestSwitcherAPI(unittest.TestCase):
         with (
             mock.patch.object(main.psutil, "process_iter", return_value=[]),
             self._patch_no_discovery(),
+            mock.patch.object(self.api, "_launch_unelevated_windows", return_value=False),
             mock.patch.object(main.subprocess, "Popen") as m_popen,
         ):
             res = self.api.switch_to_official()
@@ -320,6 +323,7 @@ class TestSwitcherAPI(unittest.TestCase):
             ),
             mock.patch.object(main.psutil, "wait_procs", return_value=([], [])) as m_wait,
             mock.patch.object(main.time, "sleep") as m_sleep,
+            mock.patch.object(self.api, "_launch_unelevated_windows", return_value=False),
             mock.patch.object(main.subprocess, "Popen") as m_popen,
         ):
             res = self.api.switch_to_proxy("sk-live-key", "gemini-4-neon")
@@ -379,6 +383,47 @@ class TestSwitcherAPI(unittest.TestCase):
         self.assertIn("RVhURVJOQUxfUE5H", status["assets"]["idle"])
         self.assertIn("QlVORExFRF9QUk9YWQ==", status["assets"]["proxy_mode"])
         self.assertEqual(status["assets"]["official_mode"], "")
+
+    def test_launch_antigravity_prefers_unelevated_when_admin(self):
+        fake_exe = str(self.root / "Antigravity" / "Antigravity.exe")
+        with (
+            mock.patch.object(main.os, "name", "nt"),
+            mock.patch.object(main, "is_admin", return_value=True),
+            mock.patch.object(self.api, "_launch_unelevated_windows", return_value=True) as m_unelev,
+            mock.patch.object(main.subprocess, "Popen") as m_popen,
+        ):
+            self.api._launch_antigravity(fake_exe)
+
+        m_unelev.assert_called_once_with(fake_exe)
+        m_popen.assert_not_called()
+
+    def test_launch_antigravity_falls_back_to_popen_when_unelevated_fails(self):
+        fake_exe = str(self.root / "Antigravity" / "Antigravity.exe")
+        with (
+            mock.patch.object(main.os, "name", "nt"),
+            mock.patch.object(main, "is_admin", return_value=True),
+            mock.patch.object(self.api, "_launch_unelevated_windows", return_value=False) as m_unelev,
+            mock.patch.object(main.subprocess, "Popen") as m_popen,
+        ):
+            self.api._launch_antigravity(fake_exe)
+
+        m_unelev.assert_called_once_with(fake_exe)
+        m_popen.assert_called_once()
+        self.assertEqual(m_popen.call_args[0][0], [fake_exe])
+
+    def test_launch_antigravity_uses_popen_directly_when_not_admin(self):
+        fake_exe = str(self.root / "Antigravity" / "Antigravity.exe")
+        with (
+            mock.patch.object(main.os, "name", "nt"),
+            mock.patch.object(main, "is_admin", return_value=False),
+            mock.patch.object(self.api, "_launch_unelevated_windows") as m_unelev,
+            mock.patch.object(main.subprocess, "Popen") as m_popen,
+        ):
+            self.api._launch_antigravity(fake_exe)
+
+        m_unelev.assert_not_called()
+        m_popen.assert_called_once()
+        self.assertEqual(m_popen.call_args[0][0], [fake_exe])
 
 
 if __name__ == "__main__":

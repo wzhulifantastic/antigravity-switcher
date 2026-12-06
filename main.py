@@ -639,7 +639,190 @@ class SwitcherAPI:
 
         return targets, exe_candidates
 
+    def _launch_unelevated_windows(self, launch_exe: str) -> bool:
+        """Launch an executable with the desktop Explorer's medium-integrity (non-admin) token."""
+        if os.name != "nt":
+            return False
+
+        from ctypes import wintypes
+
+        PROCESS_QUERY_INFORMATION = 0x0400
+        TOKEN_ASSIGN_PRIMARY = 0x0001
+        TOKEN_DUPLICATE = 0x0002
+        TOKEN_QUERY = 0x0008
+        TOKEN_ADJUST_DEFAULT = 0x0080
+        TOKEN_ADJUST_SESSIONID = 0x0100
+        TOKEN_PRIMARY_ACCESS = (
+            TOKEN_ASSIGN_PRIMARY
+            | TOKEN_DUPLICATE
+            | TOKEN_QUERY
+            | TOKEN_ADJUST_DEFAULT
+            | TOKEN_ADJUST_SESSIONID
+        )
+        SECURITY_IMPERSONATION = 2
+        TOKEN_PRIMARY = 1
+        STARTF_USESHOWWINDOW = 0x00000001
+        SW_SHOWNORMAL = 1
+        CREATE_UNICODE_ENVIRONMENT = 0x00000400
+        CREATE_NEW_PROCESS_GROUP = 0x00000200
+
+        class STARTUPINFOW(ctypes.Structure):
+            _fields_ = [
+                ("cb", wintypes.DWORD),
+                ("lpReserved", wintypes.LPWSTR),
+                ("lpDesktop", wintypes.LPWSTR),
+                ("lpTitle", wintypes.LPWSTR),
+                ("dwX", wintypes.DWORD),
+                ("dwY", wintypes.DWORD),
+                ("dwXSize", wintypes.DWORD),
+                ("dwYSize", wintypes.DWORD),
+                ("dwXCountChars", wintypes.DWORD),
+                ("dwYCountChars", wintypes.DWORD),
+                ("dwFillAttribute", wintypes.DWORD),
+                ("dwFlags", wintypes.DWORD),
+                ("wShowWindow", wintypes.WORD),
+                ("cbReserved2", wintypes.WORD),
+                ("lpReserved2", ctypes.c_void_p),
+                ("hStdInput", wintypes.HANDLE),
+                ("hStdOutput", wintypes.HANDLE),
+                ("hStdError", wintypes.HANDLE),
+            ]
+
+        class PROCESS_INFORMATION(ctypes.Structure):
+            _fields_ = [
+                ("hProcess", wintypes.HANDLE),
+                ("hThread", wintypes.HANDLE),
+                ("dwProcessId", wintypes.DWORD),
+                ("dwThreadId", wintypes.DWORD),
+            ]
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+        userenv = ctypes.WinDLL("userenv", use_last_error=True)
+
+        user32.GetShellWindow.restype = wintypes.HWND
+        user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
+
+        advapi32.OpenProcessToken.argtypes = [
+            wintypes.HANDLE,
+            wintypes.DWORD,
+            ctypes.POINTER(wintypes.HANDLE),
+        ]
+        advapi32.OpenProcessToken.restype = wintypes.BOOL
+        advapi32.DuplicateTokenEx.argtypes = [
+            wintypes.HANDLE,
+            wintypes.DWORD,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            ctypes.POINTER(wintypes.HANDLE),
+        ]
+        advapi32.DuplicateTokenEx.restype = wintypes.BOOL
+        advapi32.CreateProcessWithTokenW.argtypes = [
+            wintypes.HANDLE,
+            wintypes.DWORD,
+            wintypes.LPCWSTR,
+            wintypes.LPWSTR,
+            wintypes.DWORD,
+            ctypes.c_void_p,
+            wintypes.LPCWSTR,
+            ctypes.POINTER(STARTUPINFOW),
+            ctypes.POINTER(PROCESS_INFORMATION),
+        ]
+        advapi32.CreateProcessWithTokenW.restype = wintypes.BOOL
+
+        userenv.CreateEnvironmentBlock.argtypes = [
+            ctypes.POINTER(ctypes.c_void_p),
+            wintypes.HANDLE,
+            wintypes.BOOL,
+        ]
+        userenv.CreateEnvironmentBlock.restype = wintypes.BOOL
+        userenv.DestroyEnvironmentBlock.argtypes = [ctypes.c_void_p]
+        userenv.DestroyEnvironmentBlock.restype = wintypes.BOOL
+
+        h_shell_proc = None
+        h_shell_token = None
+        h_primary_token = None
+        env_block = ctypes.c_void_p()
+        has_env = False
+        pi = PROCESS_INFORMATION()
+
+        try:
+            shell_hwnd = user32.GetShellWindow()
+            if not shell_hwnd:
+                return False
+
+            shell_pid = wintypes.DWORD(0)
+            user32.GetWindowThreadProcessId(shell_hwnd, ctypes.byref(shell_pid))
+            if not shell_pid.value:
+                return False
+
+            h_shell_proc = kernel32.OpenProcess(PROCESS_QUERY_INFORMATION, False, shell_pid.value)
+            if not h_shell_proc:
+                return False
+
+            shell_token = wintypes.HANDLE()
+            if not advapi32.OpenProcessToken(h_shell_proc, TOKEN_DUPLICATE, ctypes.byref(shell_token)):
+                return False
+            h_shell_token = shell_token
+
+            primary_token = wintypes.HANDLE()
+            if not advapi32.DuplicateTokenEx(
+                h_shell_token,
+                TOKEN_PRIMARY_ACCESS,
+                None,
+                SECURITY_IMPERSONATION,
+                TOKEN_PRIMARY,
+                ctypes.byref(primary_token),
+            ):
+                return False
+            h_primary_token = primary_token
+
+            creation_flags = CREATE_NEW_PROCESS_GROUP
+            if userenv.CreateEnvironmentBlock(ctypes.byref(env_block), h_primary_token, False):
+                has_env = True
+                creation_flags |= CREATE_UNICODE_ENVIRONMENT
+
+            si = STARTUPINFOW()
+            si.cb = ctypes.sizeof(si)
+            si.dwFlags = STARTF_USESHOWWINDOW
+            si.wShowWindow = SW_SHOWNORMAL
+
+            cmd_buf = ctypes.create_unicode_buffer(f'"{launch_exe}"')
+            cwd = str(Path(launch_exe).parent)
+            ok = advapi32.CreateProcessWithTokenW(
+                h_primary_token,
+                0,
+                launch_exe,
+                cmd_buf,
+                creation_flags,
+                env_block if has_env else None,
+                cwd,
+                ctypes.byref(si),
+                ctypes.byref(pi),
+            )
+            return bool(ok)
+        except Exception:
+            return False
+        finally:
+            if has_env and env_block:
+                userenv.DestroyEnvironmentBlock(env_block)
+            for handle in (pi.hThread, pi.hProcess, h_primary_token, h_shell_token, h_shell_proc):
+                if handle:
+                    kernel32.CloseHandle(handle)
+
     def _launch_antigravity(self, launch_exe: str) -> None:
+        if os.name == "nt" and is_admin():
+            if self._launch_unelevated_windows(launch_exe):
+                return
+
         creationflags = 0
         if os.name == "nt":
             creationflags = (
