@@ -1,0 +1,46 @@
+# Antigravity Switcher
+
+一个基于 Python + `pywebview` 开发的 Windows 桌面小工具，用于一键在 **米醋 API 中转模式** 与 **Google 官方默认模式** 之间切换 Google Antigravity IDE 配置。
+
+## 主要特性
+
+- **苹果风格毛玻璃 UI**：固定 `720×460` 窗口，macOS 分段切换控制器，API Key 掩码/明文切换，预设模型下拉选择。
+- **四态立绘联动**：内置 Gemini 娘立绘（待机 / 中转模式 / 官方直连 / 错误提示），并支持通过同级目录 `ui/assets/*.png` 热替换。
+- **自动 UAC 提权与安全配置读写**：读写 `C:\ProgramData\Antigravity\admin_settings.json`（UTF-8 无 BOM），切回官方模式时自动清理配置与空目录。
+- **智能客户端管理**：
+  - 客户端运行中：记录主程序路径、安全重启客户端（自动排除切换器自身进程）。
+  - 客户端未运行：通过缓存、Windows 注册表、`PATH`、快捷方式、常见安装路径及软件库自动定位并启动；找不到时可手动启动一次自动捕获记住路径。
+
+## 目录结构
+
+```text
+antigravity-switcher/
+├── .github/workflows/ci-cd.yml   # GitHub Actions CI/CD 自动测试、打包与发版流水线
+├── main.py                       # 后端入口、UAC 提权、SwitchAPI、进程与路径探测
+├── requirements.txt              # Python 依赖
+├── AntigravitySwitcher.spec      # PyInstaller 打包配置
+├── tests/test_switcher.py        # 单元测试
+└── ui/
+    ├── index.html                # 前端界面
+    └── assets/                   # 立绘 PNG 与图标
+```
+
+## 本地开发与测试
+
+```powershell
+pip install -r requirements.txt
+python -m unittest discover -s tests -v
+python main.py
+```
+
+## 本地打包单文件 EXE
+
+```powershell
+pip install pyinstaller
+python -m PyInstaller --noconfirm --clean AntigravitySwitcher.spec
+```
+
+## CI/CD 自动化说明
+
+- **CI（每次 Push / Pull Request / 手动触发）**：在 `windows-latest` 上自动运行语法检查、单元测试、PyInstaller 打包与产物校验，并上传构建包到 Actions Artifacts。
+- **CD（推送 `v*` 标签，例如 `git tag v1.0.0 && git push --tags`）**：自动打包 `.exe` 与 `.zip`、生成 `SHA256SUMS.txt` 并发布到 GitHub Releases。

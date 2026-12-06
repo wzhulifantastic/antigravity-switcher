@@ -1,0 +1,22 @@
+# Runtime user state (contains API key & local exe path - NEVER commit!)
+local_state.json
+**/local_state.json
+
+# PyInstaller build outputs & logs
+build/
+dist/
+*.log
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+*.tmp

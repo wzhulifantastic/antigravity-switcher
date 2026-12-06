@@ -1,0 +1,71 @@
+"""CI verification helpers for UI sanity and packaged executable checks."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+
+def check_ui() -> None:
+    html_path = Path("ui/index.html")
+    assert html_path.is_file(), "ui/index.html is missing!"
+    html = html_path.read_text(encoding="utf-8")
+    required_tokens = [
+        "gemini-4-neon",
+        "gemini-4-argon",
+        "gemini-4-hydrogen",
+        "gemini-4-carbon",
+        "gemini-3.1-pro",
+        "gemini-3.8-flash",
+        "api.get_status",
+        "api.switch_to_proxy",
+        "api.switch_to_official",
+        "api.capture_running_client",
+    ]
+    for token in required_tokens:
+        assert token in html, f"Missing token in ui/index.html: {token}"
+    print("UI & bridge sanity check passed.")
+
+
+def check_exe() -> None:
+    from PyInstaller.archive.readers import CArchiveReader
+
+    exe = Path("dist/AntigravitySwitcher.exe")
+    assert exe.is_file(), "dist/AntigravitySwitcher.exe was not generated!"
+    print(f"Built {exe} ({exe.stat().st_size / (1024 * 1024):.2f} MB)")
+
+    reader = CArchiveReader(str(exe))
+    names = [k.replace("\\", "/") for k in reader.toc.keys()]
+    for req in (
+        "ui/index.html",
+        "ui/assets/idle.png",
+        "ui/assets/proxy_mode.png",
+        "ui/assets/official_mode.png",
+        "ui/assets/error.png",
+    ):
+        assert req in names, f"Missing bundled asset: {req}"
+        print(f"  [OK] {req}")
+
+    raw = exe.read_bytes()
+    assert b"requireAdministrator" in raw, "Missing requireAdministrator UAC manifest!"
+    print("  [OK] UAC manifest verified")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run CI verification checks.")
+    parser.add_argument("--ui", action="store_true", help="Verify ui/index.html tokens.")
+    parser.add_argument("--exe", action="store_true", help="Verify packaged dist/AntigravitySwitcher.exe.")
+    args = parser.parse_args()
+
+    if not args.ui and not args.exe:
+        check_ui()
+        check_exe()
+        return
+    if args.ui:
+        check_ui()
+    if args.exe:
+        check_exe()
+
+
+if __name__ == "__main__":
+    main()

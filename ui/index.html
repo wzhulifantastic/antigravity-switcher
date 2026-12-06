@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Switcher</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+        "Microsoft YaHei", "Segoe UI", sans-serif;
+      --glass-bg: rgba(255, 255, 255, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.86);
+      --glass-shadow: 0 20px 48px rgba(34, 48, 92, 0.09), 0 4px 12px rgba(34, 48, 92, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      --ink-primary: #1d1d1f;
+      --ink-secondary: #5e6375;
+      --ink-muted: #8b91a5;
+      --accent-blue: #007aff;
+      --accent-emerald: #10b981;
+      --accent-indigo: #6366f1;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      color: var(--ink-primary);
+      user-select: none;
+      background: linear-gradient(135deg, #f5f7ff 0%, #edf2ff 48%, #f6f1ff 100%);
+    }
+
+    /* Ambient starlight background */
+    .ambient-stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      padding: 20px 22px;
+      gap: 16px;
+      transition: background 0.6s ease;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(52px);
+      pointer-events: none;
+      transition: background 0.7s ease, transform 0.9s ease, opacity 0.7s ease;
+      z-index: 0;
+    }
+
+    .orb-1 {
+      width: 340px;
+      height: 340px;
+      top: -120px;
+      left: -80px;
+      background: radial-gradient(circle, rgba(96, 165, 250, 0.34), rgba(129, 140, 248, 0.05));
+    }
+
+    .orb-2 {
+      width: 360px;
+      height: 360px;
+      right: -70px;
+      bottom: -110px;
+      background: radial-gradient(circle, rgba(167, 139, 250, 0.32), rgba(192, 132, 252, 0.04));
+    }
+
+    .orb-3 {
+      width: 240px;
+      height: 240px;
+      top: 40%;
+      right: 120px;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.2), transparent 70%);
+    }
+
+    body[data-mode="proxy"] .orb-1 {
+      background: radial-gradient(circle, rgba(52, 211, 153, 0.24), rgba(99, 102, 241, 0.06));
+    }
+
+    body[data-mode="proxy"] .orb-2 {
+      background: radial-gradient(circle, rgba(129, 140, 248, 0.34), rgba(192, 132, 252, 0.08));
+    }
+
+    /* Frosted Glass Panel */
+    .glass-card {
+      position: relative;
+      z-index: 2;
+      width: 416px;
+      flex-shrink: 0;
+      padding: 22px 22px 18px;
+      border-radius: 24px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    /* Status Pill */
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 9999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      transition: all 0.35s ease;
+      border: 1px solid rgba(15, 23, 42, 0.07);
+      background: rgba(255, 255, 255, 0.78);
+      color: #334155;
+      white-space: nowrap;
+    }
+
+    .status-pill.is-proxy {
+      background: rgba(236, 253, 245, 0.88);
+      border-color: rgba(16, 185, 129, 0.28);
+      color: #047857;
+    }
+
+    .status-pill.is-official {
+      background: rgba(239, 246, 255, 0.88);
+      border-color: rgba(59, 130, 246, 0.25);
+      color: #1d4ed8;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .status-pill.is-proxy .status-dot {
+      background: #10b981;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+    }
+
+    .status-pill.is-official .status-dot {
+      background: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+    }
+
+    /* macOS Segmented Control */
+    .segmented-wrap {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 4px;
+      border-radius: 14px;
+      background: rgba(118, 128, 160, 0.13);
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+
+    .segmented-thumb {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 4px;
+      width: calc(50% - 4px);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.1), 0 1px 2px rgba(15, 23, 42, 0.06);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .segmented-wrap[data-active="proxy"] .segmented-thumb {
+      transform: translateX(100%);
+    }
+
+    .seg-btn {
+      position: relative;
+      z-index: 1;
+      border: none;
+      background: transparent;
+      padding: 9px 10px;
+      border-radius: 10px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: color 0.25s ease, opacity 0.2s ease;
+    }
+
+    .seg-btn:hover:not(:disabled) {
+      color: var(--ink-primary);
+    }
+
+    .seg-btn.active {
+      color: var(--ink-primary);
+    }
+
+    .seg-btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    /* Inputs */
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      padding: 0 2px;
+    }
+
+    .field-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .apple-input,
+    .apple-select {
+      width: 100%;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(255, 255, 255, 0.84);
+      padding: 0 38px 0 12px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      color: var(--ink-primary);
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+      user-select: text;
+    }
+
+    .apple-input::placeholder {
+      color: #94a3b8;
+    }
+
+    .apple-input:focus,
+    .apple-select:focus {
+      background: #ffffff;
+      border-color: rgba(99, 102, 241, 0.65);
+      box-shadow: 0 0 0 3.5px rgba(99, 102, 241, 0.14);
+    }
+
+    .apple-select {
+      appearance: none;
+      -webkit-appearance: none;
+      cursor: pointer;
+      padding-right: 34px;
+    }
+
+    .eye-btn {
+      position: absolute;
+      right: 8px;
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .eye-btn:hover {
+      background: rgba(148, 163, 184, 0.16);
+      color: #1e293b;
+    }
+
+    .select-chevron {
+      position: absolute;
+      right: 11px;
+      pointer-events: none;
+      color: #64748b;
+    }
+
+    .apply-btn {
+      border: none;
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #ffffff;
+      background: linear-gradient(135deg, #4f46e5, #6366f1);
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.26);
+      transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+
+    .apply-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(79, 70, 229, 0.34);
+    }
+
+    .apply-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+      box-shadow: none;
+    }
+
+    /* Right Character Stage */
+    .character-stage {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-top: 6px;
+    }
+
+    /* Speech Bubble */
+    .speech-bubble {
+      position: relative;
+      width: 100%;
+      min-height: 62px;
+      margin-bottom: 10px;
+      padding: 11px 14px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 12px 28px rgba(34, 48, 92, 0.08);
+      font-size: 12.2px;
+      line-height: 1.5;
+      color: #334155;
+      display: flex;
+      align-items: center;
+      transition: background 0.3s ease, border-color 0.3s ease, color 0.3s ease,
+        transform 0.3s ease;
+    }
+
+    .speech-bubble::after {
+      content: "";
+      position: absolute;
+      bottom: -6px;
+      left: 50%;
+      width: 12px;
+      height: 12px;
+      background: inherit;
+      border-right: 1px solid rgba(255, 255, 255, 0.9);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.9);
+      transform: translateX(-50%) rotate(45deg);
+    }
+
+    .speech-bubble.is-proxy {
+      background: rgba(245, 243, 255, 0.92);
+      border-color: rgba(139, 92, 246, 0.28);
+      color: #3b2f63;
+    }
+
+    .speech-bubble.is-official {
+      background: rgba(240, 249, 255, 0.92);
+      border-color: rgba(56, 189, 248, 0.28);
+      color: #1e3a5f;
+    }
+
+    .speech-bubble.is-error {
+      background: rgba(254, 242, 242, 0.95);
+      border-color: rgba(239, 68, 68, 0.42);
+      color: #b91c1c;
+    }
+
+    .speech-bubble.pop {
+      animation: bubble-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .speech-bubble.shake {
+      animation: bubble-shake 0.42s ease-in-out;
+    }
+
+    @keyframes bubble-pop {
+      0% {
+        opacity: 0.55;
+        transform: translateY(6px) scale(0.97);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes bubble-shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(5px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(3px); }
+    }
+
+    /* Portrait Frame */
+    .portrait-wrap {
+      position: relative;
+      width: 100%;
+      height: 318px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      overflow: visible;
+    }
+
+    .portrait-img {
+      max-width: 100%;
+      max-height: 318px;
+      object-fit: contain;
+      object-position: bottom center;
+      filter: drop-shadow(0 16px 24px rgba(55, 65, 120, 0.18));
+      transition: opacity 0.35s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), filter 0.4s ease;
+      animation: gentle-float 4.8s ease-in-out infinite;
+    }
+
+    body[data-mode="proxy"] .portrait-img {
+      filter: drop-shadow(0 16px 26px rgba(99, 102, 241, 0.28));
+    }
+
+    body[data-mode="official"] .portrait-img {
+      filter: drop-shadow(0 16px 24px rgba(59, 130, 246, 0.22));
+    }
+
+    .portrait-img.switching {
+      opacity: 0;
+      transform: translateY(10px) scale(0.97);
+    }
+
+    @keyframes gentle-float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+
+    /* Graceful Fallback Gemini-chan Vector Portrait (never shows broken image) */
+    .portrait-fallback {
+      width: 232px;
+      height: 298px;
+      border-radius: 26px;
+      background: linear-gradient(
+        160deg,
+        rgba(255, 255, 255, 0.78) 0%,
+        rgba(238, 242, 255, 0.66) 55%,
+        rgba(243, 232, 255, 0.72) 100%
+      );
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 16px 36px rgba(55, 65, 120, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 10px 12px 12px;
+      text-align: center;
+      animation: gentle-float 4.8s ease-in-out infinite;
+      transition: border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .portrait-fallback[data-pose="proxy_mode"] {
+      border-color: rgba(139, 92, 246, 0.45);
+      box-shadow: 0 18px 38px rgba(99, 102, 241, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    }
+
+    .portrait-fallback[data-pose="official_mode"] {
+      border-color: rgba(56, 189, 248, 0.42);
+      box-shadow: 0 18px 38px rgba(59, 130, 246, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    }
+
+    .gemini-svg {
+      width: 196px;
+      height: 214px;
+      filter: drop-shadow(0 10px 18px rgba(79, 70, 229, 0.14));
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .gemini-svg .expr-group {
+      display: none;
+    }
+
+    .portrait-fallback[data-pose="idle"] .expr-idle,
+    .portrait-fallback[data-pose="proxy_mode"] .expr-proxy,
+    .portrait-fallback[data-pose="official_mode"] .expr-official,
+    .portrait-fallback[data-pose="error"] .expr-error {
+      display: inline;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .spinner {
+      width: 13px;
+      height: 13px;
+      border-radius: 9999px;
+      border: 2px solid rgba(99, 102, 241, 0.25);
+      border-top-color: #4f46e5;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body data-mode="official">
+  <div class="ambient-stage">
+    <!-- Starlight ambient glow -->
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+
+    <!-- Left Control Card -->
+    <main class="glass-card">
+      <!-- Header -->
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div
+            class="w-9 h-9 rounded-2xl flex items-center justify-center shadow-sm"
+            style="background: linear-gradient(135deg, #3b82f6, #6366f1 60%, #a855f7);"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 2.5C12.8 7.5 16.5 11.2 21.5 12C16.5 12.8 12.8 16.5 12 21.5C11.2 16.5 7.5 12.8 2.5 12C7.5 11.2 11.2 7.5 12 2.5Z"
+                fill="white"
+              />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-[16px] font-bold tracking-tight text-slate-900 leading-tight">
+              Antigravity Switcher
+            </h1>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+              米醋中转 &amp; Google 官方一键切换
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Status Pill -->
+      <div class="flex items-center justify-between">
+        <div id="statusPill" class="status-pill is-official">
+          <span class="status-dot"></span>
+          <span id="statusText">当前：Google 官方直连</span>
+        </div>
+        <div id="busyBadge" class="hidden flex items-center gap-1.5 text-[11.5px] font-medium text-indigo-600">
+          <span class="spinner"></span>
+          <span>正在切换...</span>
+        </div>
+      </div>
+
+      <!-- Segmented Mode Switcher -->
+      <div>
+        <div id="segmentedControl" class="segmented-wrap" data-active="official" role="tablist">
+          <div class="segmented-thumb"></div>
+          <button
+            id="btnOfficial"
+            type="button"
+            class="seg-btn active"
+            role="tab"
+            aria-selected="true"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"></path>
+            </svg>
+            <span>Google 官方直连</span>
+          </button>
+          <button
+            id="btnProxy"
+            type="button"
+            class="seg-btn"
+            role="tab"
+            aria-selected="false"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"></path>
+            </svg>
+            <span>米醋 API 中转</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- API Key Field -->
+      <div class="field-group">
+        <div class="field-label-row">
+          <label for="apiKeyInput">米醋 API Key</label>
+          <span class="text-[10.5px] font-medium text-slate-400">本地自动记忆</span>
+        </div>
+        <div class="field-input-wrap">
+          <input
+            id="apiKeyInput"
+            type="password"
+            class="apple-input"
+            placeholder="输入你的米醋 API Key (sk-...)"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button
+            id="toggleKeyBtn"
+            type="button"
+            class="eye-btn"
+            title="显示 / 隐藏 API Key"
+            aria-label="显示或隐藏 API Key"
+          >
+            <svg id="eyeIconOpen" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            <svg id="eyeIconClosed" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a21.8 21.8 0 0 1 5.06-5.94"></path>
+              <path d="M9.9 4.24A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a21.8 21.8 0 0 1-3.17 4.35"></path>
+              <line x1="1" y1="1" x2="23" y2="23"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Default Model Dropdown -->
+      <div class="field-group">
+        <div class="field-label-row">
+          <label for="modelSelect">默认模型 (defaultModelId)</label>
+          <span class="text-[10.5px] font-medium text-slate-400">GenAI 协议</span>
+        </div>
+        <div class="field-input-wrap">
+          <select id="modelSelect" class="apple-select">
+            <option value="gemini-4-neon">gemini-4-neon</option>
+            <option value="gemini-4-argon">gemini-4-argon</option>
+            <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
+            <option value="gemini-4-carbon">gemini-4-carbon</option>
+            <option value="gemini-3.1-pro">gemini-3.1-pro</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+          </select>
+          <svg class="select-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Footer bar -->
+      <div class="flex items-center justify-between pt-1 border-t border-slate-200/60">
+        <span id="footerHint" class="text-[11px] text-slate-500 truncate max-w-[240px]">
+          目标：C:\ProgramData\Antigravity
+        </span>
+        <button id="applyProxyBtn" type="button" class="apply-btn" disabled>
+          更新并应用
+        </button>
+      </div>
+    </main>
+
+    <!-- Right Character Stage (Gemini 娘) -->
+    <aside class="character-stage">
+      <div id="speechBubble" class="speech-bubble">
+        <span id="speechText">正在检测 Antigravity 当前通道状态...</span>
+      </div>
+
+      <div class="portrait-wrap">
+        <img
+          id="characterImg"
+          class="portrait-img hidden"
+          alt="Gemini 娘立绘"
+          draggable="false"
+        />
+
+        <!-- Elegant 3-pose Gemini-chan SVG fallback when portrait PNG is absent -->
+        <div id="characterFallback" class="portrait-fallback" data-pose="idle">
+          <svg class="gemini-svg" viewBox="0 0 220 240" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Gemini 娘">
+            <defs>
+              <linearGradient id="hairGrad" x1="110" y1="18" x2="110" y2="210" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#EEF2FF" />
+                <stop offset="52%" stop-color="#C7D2FE" />
+                <stop offset="100%" stop-color="#A5B4FC" />
+              </linearGradient>
+              <linearGradient id="hairAccent" x1="40" y1="120" x2="180" y2="210" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#93C5FD" />
+                <stop offset="100%" stop-color="#C084FC" />
+              </linearGradient>
+              <linearGradient id="jacketGrad" x1="110" y1="145" x2="110" y2="236" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FFFFFF" />
+                <stop offset="100%" stop-color="#E2E8F0" />
+              </linearGradient>
+              <linearGradient id="starGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#38BDF8" />
+                <stop offset="55%" stop-color="#6366F1" />
+                <stop offset="100%" stop-color="#C084FC" />
+              </linearGradient>
+              <linearGradient id="eyeGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#312E81" />
+                <stop offset="55%" stop-color="#4F46E5" />
+                <stop offset="100%" stop-color="#38BDF8" />
+              </linearGradient>
+            </defs>
+
+            <!-- Soft halo -->
+            <circle cx="110" cy="108" r="78" fill="url(#hairAccent)" opacity="0.16" />
+
+            <!-- Back long hair -->
+            <path d="M52 84 C42 132, 38 178, 48 214 C68 205, 80 194, 86 178 L134 178 C140 194, 152 205, 172 214 C182 178, 178 132, 168 84 C162 42, 140 24, 110 24 C80 24, 58 42, 52 84 Z" fill="url(#hairGrad)" stroke="#6366F1" stroke-opacity="0.35" stroke-width="2" />
+            <path d="M48 168 C45 190, 48 205, 56 216 C69 208, 76 196, 80 182 Z" fill="url(#hairAccent)" opacity="0.55" />
+            <path d="M172 168 C175 190, 172 205, 164 216 C151 208, 144 196, 140 182 Z" fill="url(#hairAccent)" opacity="0.55" />
+
+            <!-- Shoulders & Apple-minimalist futuristic jacket -->
+            <path d="M56 236 C58 190, 76 168, 110 168 C144 168, 162 190, 164 236 Z" fill="url(#jacketGrad)" stroke="#94A3B8" stroke-opacity="0.45" stroke-width="2" />
+            <!-- Dark navy inner turtleneck -->
+            <path d="M90 166 L130 166 L124 218 L96 218 Z" fill="#1E293B" />
+            <!-- Collar glow trims -->
+            <path d="M84 172 L99 216 M136 172 L121 216" stroke="url(#starGrad)" stroke-width="2.6" stroke-linecap="round" />
+            <!-- Lapel 4-point Gemini star pin -->
+            <path d="M138 194 C138.7 198.5 141.5 201.3 146 202 C141.5 202.7 138.7 205.5 138 210 C137.3 205.5 134.5 202.7 130 202 C134.5 201.3 137.3 198.5 138 194 Z" fill="url(#starGrad)" />
+
+            <!-- Neck -->
+            <rect x="100" y="148" width="20" height="24" rx="8" fill="#FFE6DC" />
+            <path d="M100 154 C106 160, 114 160, 120 154" fill="#F6C8B8" opacity="0.7" />
+
+            <!-- Face -->
+            <path d="M68 92 C68 62, 86 48, 110 48 C134 48, 152 62, 152 92 C152 126, 134 154, 110 156 C86 154, 68 126, 68 92 Z" fill="#FFF1EB" stroke="#D8B4A6" stroke-opacity="0.45" stroke-width="1.5" />
+
+            <!-- Blush -->
+            <ellipse cx="83" cy="122" rx="9" ry="4.5" fill="#FDA4AF" opacity="0.48" />
+            <ellipse cx="137" cy="122" rx="9" ry="4.5" fill="#FDA4AF" opacity="0.48" />
+
+            <!-- Expression 1: IDLE (gentle friendly smile) -->
+            <g class="expr-group expr-idle">
+              <ellipse cx="90" cy="108" rx="9.5" ry="11.5" fill="url(#eyeGrad)" />
+              <ellipse cx="130" cy="108" rx="9.5" ry="11.5" fill="url(#eyeGrad)" />
+              <circle cx="87" cy="103" r="3.4" fill="#FFFFFF" />
+              <circle cx="127" cy="103" r="3.4" fill="#FFFFFF" />
+              <circle cx="93" cy="113" r="1.8" fill="#BAE6FD" />
+              <circle cx="133" cy="113" r="1.8" fill="#BAE6FD" />
+              <path d="M80 94 Q90 89 99 94" stroke="#475569" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M121 94 Q130 89 140 94" stroke="#475569" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M102 134 Q110 141 118 134" stroke="#B45353" stroke-width="2.4" stroke-linecap="round" fill="none" />
+            </g>
+
+            <!-- Expression 2: PROXY MODE (energetic tsundere wink + sparkles) -->
+            <g class="expr-group expr-proxy">
+              <ellipse cx="90" cy="108" rx="9.5" ry="11.5" fill="url(#eyeGrad)" />
+              <circle cx="87" cy="103" r="3.6" fill="#FFFFFF" />
+              <path d="M87 110 L90 115 L93 110" stroke="#7DD3FC" stroke-width="1.6" stroke-linecap="round" />
+              <!-- Wink right eye -->
+              <path d="M120 109 Q130 101 140 109" stroke="#312E81" stroke-width="3" stroke-linecap="round" fill="none" />
+              <path d="M79 93 Q90 87 100 92" stroke="#475569" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M120 92 Q130 86 141 92" stroke="#475569" stroke-width="2.2" stroke-linecap="round" />
+              <!-- Cheerful open smile -->
+              <path d="M101 132 Q110 144 119 132 Z" fill="#FB7185" stroke="#BE123C" stroke-width="1.6" stroke-linejoin="round" />
+              <!-- Energy sparkles -->
+              <path d="M180 58 C181 64 184 67 190 68 C184 69 181 72 180 78 C179 72 176 69 170 68 C176 67 179 64 180 58 Z" fill="#10B981" />
+              <path d="M36 74 C36.7 78 39 80.3 43 81 C39 81.7 36.7 84 36 88 C35.3 84 33 81.7 29 81 C33 80.3 35.3 78 36 74 Z" fill="#818CF8" />
+            </g>
+
+            <!-- Expression 3: OFFICIAL MODE (crisp confident smile) -->
+            <g class="expr-group expr-official">
+              <ellipse cx="90" cy="108" rx="9" ry="10.5" fill="url(#eyeGrad)" />
+              <ellipse cx="130" cy="108" rx="9" ry="10.5" fill="url(#eyeGrad)" />
+              <circle cx="87" cy="104" r="3.2" fill="#FFFFFF" />
+              <circle cx="127" cy="104" r="3.2" fill="#FFFFFF" />
+              <path d="M80 95 Q90 91 99 95" stroke="#475569" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M121 95 Q130 91 140 95" stroke="#475569" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M103 135 Q111 140 119 133" stroke="#9F1239" stroke-width="2.3" stroke-linecap="round" fill="none" />
+              <path d="M178 62 C179 67 181.5 69.5 186.5 70.5 C181.5 71.5 179 74 178 79 C177 74 174.5 71.5 169.5 70.5 C174.5 69.5 177 67 178 62 Z" fill="#3B82F6" />
+            </g>
+
+            <!-- Expression 4: ERROR (surprised pout) -->
+            <g class="expr-group expr-error">
+              <path d="M82 103 L96 109 L82 115" stroke="#312E81" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M138 103 L124 109 L138 115" stroke="#312E81" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M80 93 L98 97" stroke="#64748B" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M140 93 L122 97" stroke="#64748B" stroke-width="2.2" stroke-linecap="round" />
+              <circle cx="110" cy="136" r="4.2" fill="#FB7185" />
+            </g>
+
+            <!-- Front bangs & side locks -->
+            <path d="M60 90 C62 50, 82 32, 110 32 C138 32, 158 50, 160 90 C152 72, 142 64, 134 86 C128 66, 118 62, 112 88 C104 64, 94 64, 86 86 C78 66, 68 72, 60 90 Z" fill="url(#hairGrad)" stroke="#6366F1" stroke-opacity="0.35" stroke-width="1.8" />
+            <path d="M62 84 C56 116, 60 148, 70 166 C74 146, 72 122, 72 94 Z" fill="url(#hairGrad)" />
+            <path d="M158 84 C164 116, 160 148, 150 166 C146 146, 148 122, 148 94 Z" fill="url(#hairGrad)" />
+
+            <!-- Iconic Gemini 4-point star hairclip -->
+            <path d="M74 52 C75.2 60 79 63.8 87 65 C79 66.2 75.2 70 74 78 C72.8 70 69 66.2 61 65 C69 63.8 72.8 60 74 52 Z" fill="url(#starGrad)" stroke="#FFFFFF" stroke-width="1.6" />
+          </svg>
+          <div class="-mt-2">
+            <div class="text-[13px] font-bold text-slate-800">Gemini 娘</div>
+            <div id="fallbackPoseLabel" class="text-[11px] font-medium text-indigo-500">
+              星海领航员 · 待命中
+            </div>
+            <div class="text-[9.5px] text-slate-400 mt-0.5">
+              可替换 <code id="fallbackPathHint" class="text-slate-500">ui/assets/idle.png</code>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    (function () {
+      const state = {
+        mode: "official",
+        savedApiKey: "",
+        savedModel: "gemini-4-neon",
+        exePath: "",
+        busy: false,
+        watcherTimer: null,
+        watcherTries: 0,
+        assets: {
+          idle: "",
+          proxy_mode: "",
+          official_mode: "",
+          error: "",
+        },
+        currentPose: "idle",
+        initialized: false,
+      };
+
+      const el = {
+        body: document.body,
+        statusPill: document.getElementById("statusPill"),
+        statusText: document.getElementById("statusText"),
+        busyBadge: document.getElementById("busyBadge"),
+        segmented: document.getElementById("segmentedControl"),
+        btnOfficial: document.getElementById("btnOfficial"),
+        btnProxy: document.getElementById("btnProxy"),
+        apiKeyInput: document.getElementById("apiKeyInput"),
+        toggleKeyBtn: document.getElementById("toggleKeyBtn"),
+        eyeIconOpen: document.getElementById("eyeIconOpen"),
+        eyeIconClosed: document.getElementById("eyeIconClosed"),
+        modelSelect: document.getElementById("modelSelect"),
+        footerHint: document.getElementById("footerHint"),
+        applyProxyBtn: document.getElementById("applyProxyBtn"),
+        speechBubble: document.getElementById("speechBubble"),
+        speechText: document.getElementById("speechText"),
+        characterImg: document.getElementById("characterImg"),
+        characterFallback: document.getElementById("characterFallback"),
+        fallbackPoseLabel: document.getElementById("fallbackPoseLabel"),
+        fallbackPathHint: document.getElementById("fallbackPathHint"),
+      };
+
+      const POSE_LABELS = {
+        idle: "星海领航员 · 待命中",
+        proxy_mode: "米醋 VIP 加速模式",
+        official_mode: "Google 官方直连模式",
+        error: "哎呀 · 需要检查配置",
+      };
+
+      function getApi() {
+        return window.pywebview && window.pywebview.api ? window.pywebview.api : null;
+      }
+
+      function ensureModelOption(modelId) {
+        if (!modelId) return;
+        const exists = Array.from(el.modelSelect.options).some((opt) => opt.value === modelId);
+        if (!exists) {
+          const opt = document.createElement("option");
+          opt.value = modelId;
+          opt.textContent = modelId;
+          el.modelSelect.appendChild(opt);
+        }
+        el.modelSelect.value = modelId;
+      }
+
+      function updateDirtyState() {
+        const currentKey = el.apiKeyInput.value.trim();
+        const currentModel = el.modelSelect.value;
+        const isDirty =
+          state.mode === "proxy" &&
+          (currentKey !== state.savedApiKey || currentModel !== state.savedModel);
+        el.applyProxyBtn.disabled = state.busy || !isDirty;
+      }
+
+      function setBusy(busy) {
+        state.busy = busy;
+        el.busyBadge.classList.toggle("hidden", !busy);
+        el.btnOfficial.disabled = busy;
+        el.btnProxy.disabled = busy;
+        el.apiKeyInput.disabled = busy;
+        el.modelSelect.disabled = busy;
+        updateDirtyState();
+      }
+
+      function setModeVisuals(mode) {
+        state.mode = mode;
+        el.body.setAttribute("data-mode", mode);
+        el.segmented.setAttribute("data-active", mode);
+
+        const isProxy = mode === "proxy";
+        el.btnProxy.classList.toggle("active", isProxy);
+        el.btnProxy.setAttribute("aria-selected", String(isProxy));
+        el.btnOfficial.classList.toggle("active", !isProxy);
+        el.btnOfficial.setAttribute("aria-selected", String(!isProxy));
+
+        el.statusPill.classList.toggle("is-proxy", isProxy);
+        el.statusPill.classList.toggle("is-official", !isProxy);
+        el.statusText.textContent = isProxy
+          ? "当前：米醋中转 (vip_3_anti)"
+          : "当前：Google 官方直连";
+
+        el.footerHint.textContent = state.exePath
+          ? (isProxy ? "网关：micuapi.ai · 已记住客户端路径" : "直连模式 · 已记住客户端路径")
+          : (isProxy ? "网关：https://www.micuapi.ai (genai)" : "直连模式：无覆盖配置文件");
+
+        updateDirtyState();
+      }
+
+      function stopClientWatcher() {
+        if (state.watcherTimer) {
+          clearInterval(state.watcherTimer);
+          state.watcherTimer = null;
+        }
+        state.watcherTries = 0;
+      }
+
+      function startClientWatcher(announceCapture) {
+        stopClientWatcher();
+        const api = getApi();
+        if (!api || typeof api.capture_running_client !== "function") return;
+
+        state.watcherTimer = setInterval(async () => {
+          state.watcherTries += 1;
+          if (state.watcherTries > 150) {
+            stopClientWatcher();
+            return;
+          }
+          try {
+            const cap = await api.capture_running_client();
+            if (cap && cap.captured && cap.exe_path) {
+              state.exePath = cap.exe_path;
+              stopClientWatcher();
+              setModeVisuals(state.mode);
+              if (announceCapture) {
+                setCharacterPose(state.mode === "proxy" ? "proxy_mode" : "official_mode");
+                showBubble(
+                  "抓到啦！已记住 Antigravity 安装位置，以后未运行时切换模式也能自动打开~",
+                  state.mode === "proxy" ? "proxy" : "official"
+                );
+              }
+            }
+          } catch (_) {
+            // Keep watching silently
+          }
+        }, 2000);
+      }
+
+      function showBubble(text, tone) {
+        el.speechText.textContent = text;
+        el.speechBubble.classList.remove("is-proxy", "is-official", "is-error", "pop", "shake");
+        // Force reflow so animations replay cleanly
+        void el.speechBubble.offsetWidth;
+
+        if (tone === "proxy") {
+          el.speechBubble.classList.add("is-proxy", "pop");
+        } else if (tone === "official") {
+          el.speechBubble.classList.add("is-official", "pop");
+        } else if (tone === "error") {
+          el.speechBubble.classList.add("is-error", "shake");
+          if (state.assets.error) {
+            setCharacterPose("error");
+          } else if (el.characterImg.classList.contains("hidden")) {
+            el.characterFallback.setAttribute("data-pose", "error");
+            el.fallbackPoseLabel.textContent = POSE_LABELS.error;
+          }
+        } else {
+          el.speechBubble.classList.add("pop");
+        }
+      }
+
+      function showFallback(pose) {
+        el.characterImg.classList.add("hidden");
+        el.characterFallback.classList.remove("hidden");
+        el.characterFallback.setAttribute("data-pose", pose);
+        el.fallbackPoseLabel.textContent = POSE_LABELS[pose] || POSE_LABELS.idle;
+        const filePose = pose === "error" ? state.currentPose : pose;
+        el.fallbackPathHint.textContent = `ui/assets/${filePose}.png`;
+      }
+
+      function setCharacterPose(pose) {
+        state.currentPose = pose;
+        // Prefer exact pose PNG; if missing, reuse idle.png before falling back to SVG
+        const resolvedSrc =
+          state.assets[pose] ||
+          state.assets.idle ||
+          (!state.initialized ? `assets/${pose}.png` : "");
+
+        if (!resolvedSrc) {
+          showFallback(pose);
+          return;
+        }
+
+        el.characterImg.classList.add("switching");
+        const imgLoader = new Image();
+        imgLoader.onload = () => {
+          if (state.currentPose !== pose) return;
+          el.characterImg.src = resolvedSrc;
+          el.characterFallback.classList.add("hidden");
+          el.characterImg.classList.remove("hidden");
+          requestAnimationFrame(() => {
+            el.characterImg.classList.remove("switching");
+          });
+        };
+        imgLoader.onerror = () => {
+          if (state.currentPose !== pose) return;
+          if (pose !== "idle" && resolvedSrc !== "assets/idle.png") {
+            const idleFallback = new Image();
+            idleFallback.onload = () => {
+              if (state.currentPose !== pose) return;
+              el.characterImg.src = "assets/idle.png";
+              el.characterFallback.classList.add("hidden");
+              el.characterImg.classList.remove("hidden");
+              requestAnimationFrame(() => {
+                el.characterImg.classList.remove("switching");
+              });
+            };
+            idleFallback.onerror = () => showFallback(pose);
+            idleFallback.src = "assets/idle.png";
+            return;
+          }
+          showFallback(pose);
+        };
+        imgLoader.src = resolvedSrc;
+      }
+
+      async function handleSwitchToProxy(forceApply) {
+        if (state.busy) return;
+        if (!forceApply && state.mode === "proxy") return;
+
+        const apiKey = el.apiKeyInput.value.trim();
+        const model = el.modelSelect.value;
+
+        if (!apiKey) {
+          showBubble("喂！还没填写米醋 API Key 呢，快填上再开启 VIP 通道吧~", "error");
+          el.apiKeyInput.focus();
+          return;
+        }
+
+        const api = getApi();
+        if (!api) {
+          showBubble("未连接到 Python 后端，请通过 main.py 启动程序。", "error");
+          return;
+        }
+
+        setBusy(true);
+        showBubble("正在写入米醋中转配置并检查客户端进程...", "proxy");
+
+        try {
+          const res = await api.switch_to_proxy(apiKey, model);
+          if (!res || !res.ok) {
+            showBubble((res && res.error) || "切换米醋模式失败，请检查权限后重试。", "error");
+            return;
+          }
+
+          state.savedApiKey = res.api_key || apiKey;
+          state.savedModel = res.default_model || model;
+          if (res.exe_path) state.exePath = res.exe_path;
+          setModeVisuals("proxy");
+          setCharacterPose("proxy_mode");
+
+          if (res.client_running && res.restarted) {
+            stopClientWatcher();
+            showBubble("米醋 VIP 通道已接管！1.4 折算力随便造，Antigravity 正在重启~", "proxy");
+          } else if (res.launched) {
+            stopClientWatcher();
+            showBubble("米醋 VIP 通道已接管！检测到客户端未运行，已为你自动打开 Antigravity~", "proxy");
+          } else if (res.need_manual_locate) {
+            showBubble(
+              "米醋配置已生效！没搜到客户端安装地址，请手动打开一次 Antigravity，我会自动记住它~",
+              "proxy"
+            );
+            el.footerHint.textContent = "等待手动打开客户端以记录路径...";
+            startClientWatcher(true);
+          } else {
+            showBubble(
+              `米醋 VIP 通道已接管！1.4 折算力随便造~（${res.message || "配置已生效"}）`,
+              "proxy"
+            );
+          }
+        } catch (err) {
+          showBubble(`发生异常：${err && err.message ? err.message : String(err)}`, "error");
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function handleSwitchToOfficial() {
+        if (state.busy || state.mode === "official") return;
+
+        const api = getApi();
+        if (!api) {
+          showBubble("未连接到 Python 后端，请通过 main.py 启动程序。", "error");
+          return;
+        }
+
+        setBusy(true);
+        showBubble("正在清理中转配置并恢复 Google 官方直连...", "official");
+
+        try {
+          const res = await api.switch_to_official();
+          if (!res || !res.ok) {
+            showBubble((res && res.error) || "切回官方模式失败，请检查管理员权限。", "error");
+            return;
+          }
+
+          if (res.exe_path) state.exePath = res.exe_path;
+          setModeVisuals("official");
+          setCharacterPose("official_mode");
+
+          if (res.client_running && res.restarted) {
+            stopClientWatcher();
+            showBubble("已切回 Google 官方直连，配置文件清理完毕！Antigravity 正在重启。", "official");
+          } else if (res.launched) {
+            stopClientWatcher();
+            showBubble("已切回 Google 官方直连，已为你自动打开 Antigravity！", "official");
+          } else if (res.need_manual_locate) {
+            showBubble(
+              "已切回官方直连！没搜到客户端安装地址，请手动打开一次 Antigravity，我会自动记住它~",
+              "official"
+            );
+            el.footerHint.textContent = "等待手动打开客户端以记录路径...";
+            startClientWatcher(true);
+          } else {
+            showBubble(
+              `已切回 Google 官方直连，配置文件清理完毕！（${res.message || "配置已生效"}）`,
+              "official"
+            );
+          }
+        } catch (err) {
+          showBubble(`发生异常：${err && err.message ? err.message : String(err)}`, "error");
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function initApp() {
+        if (state.initialized) return;
+        const api = getApi();
+        if (!api) {
+          setCharacterPose("idle");
+          showBubble("预览模式：请通过 python main.py 运行桌面客户端。", "neutral");
+          return;
+        }
+
+        try {
+          const res = await api.get_status();
+          state.initialized = true;
+          if (!res || !res.ok) {
+            setCharacterPose("idle");
+            showBubble("状态读取失败，请确认配置文件权限。", "error");
+            return;
+          }
+
+          state.assets = res.assets || state.assets;
+          state.savedApiKey = res.api_key || "";
+          state.savedModel = res.default_model || "gemini-4-neon";
+          state.exePath = res.antigravity_exe_path || "";
+
+          el.apiKeyInput.value = state.savedApiKey;
+          ensureModelOption(state.savedModel);
+          setModeVisuals(res.mode === "proxy" ? "proxy" : "official");
+
+          if (!state.exePath) {
+            startClientWatcher(false);
+          }
+
+          if (res.mode === "proxy") {
+            setCharacterPose("proxy_mode");
+            showBubble("欢迎回来！当前正通过米醋 VIP 通道高速连接，随时可以切换哦~", "proxy");
+          } else {
+            setCharacterPose("idle");
+            showBubble("嗨~ 当前为 Google 官方直连模式，填入 Key 即可一键切到米醋中转！", "official");
+          }
+        } catch (err) {
+          state.initialized = true;
+          setCharacterPose("idle");
+          showBubble(`初始化异常：${err && err.message ? err.message : String(err)}`, "error");
+        }
+      }
+
+      // Event bindings
+      el.btnOfficial.addEventListener("click", handleSwitchToOfficial);
+      el.btnProxy.addEventListener("click", () => handleSwitchToProxy(false));
+      el.applyProxyBtn.addEventListener("click", () => handleSwitchToProxy(true));
+
+      el.apiKeyInput.addEventListener("input", updateDirtyState);
+      el.modelSelect.addEventListener("change", updateDirtyState);
+
+      el.toggleKeyBtn.addEventListener("click", () => {
+        const isPassword = el.apiKeyInput.type === "password";
+        el.apiKeyInput.type = isPassword ? "text" : "password";
+        el.eyeIconOpen.classList.toggle("hidden", isPassword);
+        el.eyeIconClosed.classList.toggle("hidden", !isPassword);
+      });
+
+      window.addEventListener("pywebviewready", initApp);
+      document.addEventListener("DOMContentLoaded", () => {
+        if (getApi()) {
+          initApp();
+        } else {
+          // Fallback preview if opened directly in browser outside pywebview
+          setTimeout(() => {
+            if (!state.initialized) {
+              initApp();
+            }
+          }, 500);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

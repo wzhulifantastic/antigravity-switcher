@@ -1,0 +1,303 @@
+import json
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+if str(PROJECT_DIR) not in sys.path:
+    sys.path.insert(0, str(PROJECT_DIR))
+
+
+def install_mock_deps():
+    """Install lightweight stubs for pywebview and psutil if not installed locally."""
+    if "webview" not in sys.modules:
+        webview_mod = types.ModuleType("webview")
+        webview_mod.create_window = mock.MagicMock()
+        webview_mod.start = mock.MagicMock()
+        sys.modules["webview"] = webview_mod
+
+    if "psutil" not in sys.modules:
+        psutil_mod = types.ModuleType("psutil")
+
+        class NoSuchProcess(Exception):
+            pass
+
+        class AccessDenied(Exception):
+            pass
+
+        class ZombieProcess(Exception):
+            pass
+
+        class DummyCurrentProcess:
+            def __init__(self, pid):
+                self.pid = pid
+
+            def parents(self):
+                return []
+
+        psutil_mod.NoSuchProcess = NoSuchProcess
+        psutil_mod.AccessDenied = AccessDenied
+        psutil_mod.ZombieProcess = ZombieProcess
+        psutil_mod.Process = DummyCurrentProcess
+        psutil_mod.process_iter = mock.MagicMock(return_value=[])
+        psutil_mod.wait_procs = mock.MagicMock(return_value=([], []))
+        psutil_mod.disk_partitions = mock.MagicMock(return_value=[])
+        sys.modules["psutil"] = psutil_mod
+
+
+install_mock_deps()
+
+import main  # noqa: E402
+
+
+class FakeProcess:
+    def __init__(self, pid: int, name: str, exe: str):
+        self.pid = pid
+        self.info = {"pid": pid, "name": name, "exe": exe}
+        self.killed = False
+
+    def kill(self):
+        self.killed = True
+
+
+class TestSwitcherAPI(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.admin_dir = self.root / "ProgramData" / "Antigravity"
+        self.admin_cfg = self.admin_dir / "admin_settings.json"
+        self.local_state = self.root / "local_state.json"
+        self.app_dir = self.root / "app"
+        self.res_dir = self.root / "res"
+        self.app_dir.mkdir(parents=True, exist_ok=True)
+        self.res_dir.mkdir(parents=True, exist_ok=True)
+
+        self.api = main.SwitcherAPI(
+            admin_config_path=self.admin_cfg,
+            local_state_path=self.local_state,
+            app_dir=self.app_dir,
+            resource_dir=self.res_dir,
+        )
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _patch_no_discovery(self):
+        return mock.patch.multiple(
+            self.api,
+            _search_registry_for_antigravity=mock.MagicMock(return_value=""),
+            _search_path_shims_for_antigravity=mock.MagicMock(return_value=""),
+            _search_shortcuts_for_antigravity=mock.MagicMock(return_value=""),
+            _search_common_dirs_for_antigravity=mock.MagicMock(return_value=""),
+        )
+
+    def test_initial_status_official_with_defaults(self):
+        with mock.patch.object(main.psutil, "process_iter", return_value=[]):
+            res = self.api.get_status()
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["mode"], "official")
+        self.assertEqual(res["api_key"], "")
+        self.assertEqual(res["default_model"], "gemini-4-neon")
+        self.assertFalse(res["admin_config_exists"])
+        self.assertEqual(res["assets"]["idle"], "")
+
+    def test_switch_to_proxy_rejects_empty_key(self):
+        res = self.api.switch_to_proxy("   ", "gemini-4-neon")
+        self.assertFalse(res["ok"])
+        self.assertIn("API Key", res["error"])
+        self.assertFalse(self.admin_cfg.exists())
+
+    def test_switch_to_proxy_when_not_running_and_not_found_prompts_manual_launch(self):
+        with mock.patch.object(main.psutil, "process_iter", return_value=[]), self._patch_no_discovery():
+            res = self.api.switch_to_proxy("sk-micu-12345", "gemini-4-argon")
+
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["mode"], "proxy")
+        self.assertFalse(res["client_running"])
+        self.assertFalse(res["restarted"])
+        self.assertFalse(res["launched"])
+        self.assertTrue(res["need_manual_locate"])
+
+        raw_bytes = self.admin_cfg.read_bytes()
+        self.assertFalse(raw_bytes.startswith(b"\xef\xbb\xbf"), "admin_settings.json must NOT have UTF-8 BOM")
+        data = json.loads(raw_bytes.decode("utf-8"))
+        self.assertEqual(
+            data,
+            {
+                "gateway": {
+                    "enabled": True,
+                    "url": "https://www.micuapi.ai",
+                    "apiKey": "sk-micu-12345",
+                    "wireProtocol": "genai",
+                },
+                "models": {
+                    "defaultModelId": "gemini-4-argon",
+                },
+            },
+        )
+
+        state = json.loads(self.local_state.read_text(encoding="utf-8"))
+        self.assertEqual(state["api_key"], "sk-micu-12345")
+        self.assertEqual(state["default_model"], "gemini-4-argon")
+
+    def test_switch_when_not_running_auto_discovers_and_launches(self):
+        fake_exe = self.root / "Software" / "Antigravity" / "Antigravity.exe"
+        fake_exe.parent.mkdir(parents=True, exist_ok=True)
+        fake_exe.write_bytes(b"MZ")
+
+        with (
+            mock.patch.object(main.psutil, "process_iter", return_value=[]),
+            mock.patch.object(self.api, "_search_registry_for_antigravity", return_value=str(fake_exe)),
+            mock.patch.object(main.subprocess, "Popen") as m_popen,
+        ):
+            res = self.api.switch_to_proxy("sk-auto-launch", "gemini-4-neon")
+
+        self.assertTrue(res["ok"])
+        self.assertFalse(res["client_running"])
+        self.assertFalse(res["restarted"])
+        self.assertTrue(res["launched"])
+        self.assertFalse(res["need_manual_locate"])
+        self.assertEqual(res["discovered_source"], "registry")
+        self.assertEqual(Path(res["exe_path"]), fake_exe.resolve())
+        m_popen.assert_called_once()
+        self.assertEqual(m_popen.call_args[0][0], [str(fake_exe.resolve())])
+
+        state = json.loads(self.local_state.read_text(encoding="utf-8"))
+        self.assertEqual(Path(state["antigravity_exe_path"]), fake_exe.resolve())
+
+    def test_manual_launch_capture_then_future_auto_launch_when_closed(self):
+        fake_exe = self.root / "CustomDir" / "Antigravity.exe"
+        fake_exe.parent.mkdir(parents=True, exist_ok=True)
+        fake_exe.write_bytes(b"MZ")
+
+        p_main = FakeProcess(88801, "Antigravity.exe", str(fake_exe))
+        with mock.patch.object(main.psutil, "process_iter", return_value=[p_main]):
+            cap = self.api.capture_running_client()
+
+        self.assertTrue(cap["ok"])
+        self.assertTrue(cap["captured"])
+        self.assertEqual(Path(cap["exe_path"]), fake_exe.resolve())
+        self.assertFalse(p_main.killed)
+
+        with (
+            mock.patch.object(main.psutil, "process_iter", return_value=[]),
+            self._patch_no_discovery(),
+            mock.patch.object(main.subprocess, "Popen") as m_popen,
+        ):
+            res = self.api.switch_to_official()
+
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["mode"], "official")
+        self.assertTrue(res["launched"])
+        self.assertEqual(res["discovered_source"], "cache")
+        m_popen.assert_called_once()
+        self.assertEqual(m_popen.call_args[0][0], [str(fake_exe.resolve())])
+
+    def test_switch_to_official_removes_file_and_empty_parent_dir(self):
+        with mock.patch.object(main.psutil, "process_iter", return_value=[]), self._patch_no_discovery():
+            self.api.switch_to_proxy("sk-micu-999", "gemini-3.8-flash")
+            self.assertTrue(self.admin_cfg.is_file())
+            self.assertTrue(self.admin_dir.is_dir())
+
+            res = self.api.switch_to_official()
+
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["mode"], "official")
+        self.assertFalse(self.admin_cfg.exists())
+        self.assertFalse(self.admin_dir.exists(), "Empty parent directory should be removed")
+
+        with mock.patch.object(main.psutil, "process_iter", return_value=[]):
+            status = self.api.get_status()
+        self.assertEqual(status["mode"], "official")
+        self.assertEqual(status["api_key"], "sk-micu-999")
+        self.assertEqual(status["default_model"], "gemini-3.8-flash")
+
+    def test_process_kill_relaunch_and_self_exclusion(self):
+        fake_ide_exe = self.root / "Antigravity" / "Antigravity.exe"
+        fake_ide_exe.parent.mkdir(parents=True, exist_ok=True)
+        fake_ide_exe.write_bytes(b"MZ")
+
+        fake_helper_exe = self.root / "Antigravity" / "antigravity_helper.exe"
+        fake_helper_exe.write_bytes(b"MZ")
+
+        own_pid = main.os.getpid()
+        p_self = FakeProcess(own_pid, "AntigravitySwitcher.exe", str(self.root / "AntigravitySwitcher.exe"))
+        p_other_switcher = FakeProcess(99901, "AntigravitySwitcher.exe", str(self.root / "AntigravitySwitcher.exe"))
+        p_helper = FakeProcess(99902, "antigravity_helper.exe", str(fake_helper_exe))
+        p_main = FakeProcess(99903, "Antigravity.exe", str(fake_ide_exe))
+        p_unrelated = FakeProcess(99904, "notepad.exe", r"C:\Windows\notepad.exe")
+
+        with (
+            mock.patch.object(
+                main.psutil,
+                "process_iter",
+                return_value=[p_self, p_other_switcher, p_helper, p_main, p_unrelated],
+            ),
+            mock.patch.object(main.psutil, "wait_procs", return_value=([], [])) as m_wait,
+            mock.patch.object(main.time, "sleep") as m_sleep,
+            mock.patch.object(main.subprocess, "Popen") as m_popen,
+        ):
+            res = self.api.switch_to_proxy("sk-live-key", "gemini-4-neon")
+
+        self.assertTrue(res["ok"])
+        self.assertTrue(res["client_running"])
+        self.assertTrue(res["restarted"])
+        self.assertFalse(res["launched"])
+        self.assertEqual(Path(res["exe_path"]), fake_ide_exe.resolve())
+
+        self.assertFalse(p_self.killed)
+        self.assertFalse(p_other_switcher.killed)
+        self.assertFalse(p_unrelated.killed)
+        self.assertTrue(p_helper.killed)
+        self.assertTrue(p_main.killed)
+        m_wait.assert_called_once()
+        m_sleep.assert_called_once_with(1)
+        m_popen.assert_called_once()
+        self.assertEqual(m_popen.call_args[0][0], [str(fake_ide_exe.resolve())])
+
+    def test_extract_and_validate_exe_filters_uninstallers(self):
+        good_exe = self.root / "App" / "Antigravity.exe"
+        unins_exe = self.root / "App" / "Uninstall Antigravity.exe"
+        update_exe = self.root / "App" / "Update.exe"
+        good_exe.parent.mkdir(parents=True, exist_ok=True)
+        for p in (good_exe, unins_exe, update_exe):
+            p.write_bytes(b"MZ")
+
+        self.assertTrue(self.api._is_valid_antigravity_exe(str(good_exe)))
+        self.assertFalse(self.api._is_valid_antigravity_exe(str(unins_exe)))
+        self.assertFalse(self.api._is_valid_antigravity_exe(str(update_exe)))
+
+        cands = self.api._extract_exe_candidates_from_str(f'"{good_exe}",0')
+        self.assertIn(str(good_exe), cands)
+
+    def test_common_dir_bounded_search(self):
+        nested = self.root / "CustomSoft" / "AntigravityIDE" / "Antigravity.exe"
+        nested.parent.mkdir(parents=True, exist_ok=True)
+        nested.write_bytes(b"MZ")
+
+        found = self.api._find_exe_in_dir(self.root / "CustomSoft", max_depth=2)
+        self.assertEqual(Path(found), nested.resolve())
+
+    def test_external_portrait_override_priority(self):
+        bundled_assets = self.res_dir / "ui" / "assets"
+        external_assets = self.app_dir / "ui" / "assets"
+        bundled_assets.mkdir(parents=True, exist_ok=True)
+        external_assets.mkdir(parents=True, exist_ok=True)
+
+        (bundled_assets / "idle.png").write_bytes(b"BUNDLED_PNG")
+        (external_assets / "idle.png").write_bytes(b"EXTERNAL_PNG")
+        (bundled_assets / "proxy_mode.png").write_bytes(b"BUNDLED_PROXY")
+
+        with mock.patch.object(main.psutil, "process_iter", return_value=[]):
+            status = self.api.get_status()
+        self.assertTrue(status["assets"]["idle"].startswith("data:image/png;base64,"))
+        self.assertIn("RVhURVJOQUxfUE5H", status["assets"]["idle"])
+        self.assertIn("QlVORExFRF9QUk9YWQ==", status["assets"]["proxy_mode"])
+        self.assertEqual(status["assets"]["official_mode"], "")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
