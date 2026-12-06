@@ -1,6 +1,10 @@
 # Antigravity Switcher
 
-一个基于 Python + `pywebview` 开发的 Windows 桌面小工具，用于一键在 **米醋 API 中转模式** 与 **Google 官方默认模式** 之间切换 Google Antigravity IDE 配置。
+一个基于 Python + `pywebview` 开发的 Windows 桌面小工具，用于一键在 **米醋 API 中转模式** 与 **Google 官方默认模式** 之间切换 Google Antigravity App 配置。
+
+## 界面预览
+
+![Antigravity Switcher 界面预览](docs/preview.png)
 
 ## 主要特性
 
@@ -16,9 +20,12 @@
 ```text
 antigravity-switcher/
 ├── .github/workflows/ci-cd.yml   # GitHub Actions CI/CD 自动测试、打包与发版流水线
+├── docs/
+│   └── preview.png               # README 界面预览图（不打入 exe）
 ├── main.py                       # 后端入口、UAC 提权、SwitchAPI、进程与路径探测
 ├── requirements.txt              # Python 依赖
 ├── AntigravitySwitcher.spec      # PyInstaller 打包配置
+├── scripts/verify_ci.py          # CI 静态与打包校验脚本
 ├── tests/test_switcher.py        # 单元测试
 └── ui/
     ├── index.html                # 前端界面
