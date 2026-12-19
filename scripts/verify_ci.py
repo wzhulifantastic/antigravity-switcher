@@ -14,6 +14,7 @@ def check_ui() -> None:
         "gemini-4-neon",
         "gemini-4-hydrogen",
         "gemini-4-carbon",
+        "gemini-helium",
         "gemini-4-neon-low",
         "gemini-4-neon-medium",
         "gemini-4-neon-high",
@@ -31,6 +32,9 @@ def check_ui() -> None:
         "api.switch_to_proxy",
         "api.switch_to_official",
         "api.capture_running_client",
+        "api.verify_and_add_models",
+        "api.sync_remote_models",
+        "api.remove_custom_model",
     ]
     for token in required_tokens:
         assert token in html, f"Missing token in ui/index.html: {token}"

@@ -664,6 +664,272 @@
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
+
+    /* Custom Models Trigger & Modal */
+    .manage-models-btn {
+      border: 1px solid rgba(99, 102, 241, 0.25);
+      background: rgba(238, 242, 255, 0.82);
+      color: #4f46e5;
+      border-radius: 9999px;
+      padding: 2px 9px;
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+    }
+
+    .manage-models-btn:hover:not(:disabled) {
+      background: rgba(224, 231, 255, 0.96);
+      border-color: rgba(99, 102, 241, 0.45);
+      transform: translateY(-0.5px);
+    }
+
+    .manage-models-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(15, 23, 42, 0.28);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-card {
+      width: 480px;
+      max-height: 420px;
+      overflow-y: auto;
+      border-radius: 20px;
+      padding: 16px 18px 14px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.96);
+      box-shadow: 0 24px 54px rgba(15, 23, 42, 0.18), 0 4px 14px rgba(15, 23, 42, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .modal-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .modal-subtitle {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    .modal-close-btn {
+      width: 26px;
+      height: 26px;
+      border: none;
+      border-radius: 8px;
+      background: rgba(148, 163, 184, 0.14);
+      color: #475569;
+      font-size: 15px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .modal-close-btn:hover {
+      background: rgba(148, 163, 184, 0.26);
+      color: #0f172a;
+    }
+
+    .apple-textarea {
+      width: 100%;
+      min-height: 68px;
+      max-height: 96px;
+      resize: vertical;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.34);
+      background: rgba(248, 250, 252, 0.92);
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #0f172a;
+      outline: none;
+      user-select: text;
+    }
+
+    .apple-textarea:focus {
+      background: #ffffff;
+      border-color: rgba(99, 102, 241, 0.65);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+    }
+
+    .modal-options-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: #475569;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .checkbox-label input {
+      accent-color: #4f46e5;
+    }
+
+    .modal-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .secondary-btn {
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 10px;
+      padding: 6px 11px;
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #334155;
+      background: rgba(248, 250, 252, 0.95);
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .secondary-btn:hover:not(:disabled) {
+      background: #f1f5f9;
+      border-color: rgba(100, 116, 139, 0.45);
+    }
+
+    .secondary-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .warn-btn {
+      border: 1px solid rgba(217, 119, 6, 0.35);
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #92400e;
+      background: #fef3c7;
+    }
+
+    .warn-btn:hover:not(:disabled) {
+      background: #fde68a;
+    }
+
+    .modal-result {
+      border-radius: 11px;
+      padding: 8px 10px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: #f8fafc;
+      color: #334155;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .modal-result.is-ok {
+      background: #ecfdf5;
+      border-color: rgba(16, 185, 129, 0.32);
+      color: #065f46;
+    }
+
+    .modal-result.is-warn {
+      background: #fffbeb;
+      border-color: rgba(245, 158, 11, 0.38);
+      color: #92400e;
+    }
+
+    .modal-result.is-error {
+      background: #fef2f2;
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #991b1b;
+    }
+
+    .custom-list-section {
+      border-top: 1px solid rgba(226, 232, 240, 0.8);
+      padding-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .custom-list-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: #64748b;
+    }
+
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 76px;
+      overflow-y: auto;
+    }
+
+    .model-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 9999px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      background: rgba(238, 242, 255, 0.9);
+      border: 1px solid rgba(99, 102, 241, 0.24);
+      color: #3730a3;
+    }
+
+    .chip-del {
+      border: none;
+      background: transparent;
+      color: #6366f1;
+      font-size: 13px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 1px;
+    }
+
+    .chip-del:hover {
+      color: #dc2626;
+    }
+
+    .empty-chips {
+      font-size: 11px;
+      color: #94a3b8;
+    }
   </style>
 </head>
 <body data-mode="official">
@@ -780,7 +1046,14 @@
       <div class="field-group">
         <div class="field-label-row">
           <label for="modelSelect">默认模型 (defaultModelId)</label>
-          <span class="field-meta">GenAI · 含思考强度</span>
+          <button
+            id="manageModelsBtn"
+            type="button"
+            class="manage-models-btn"
+            title="手填自定义模型并测连通加入总列表"
+          >
+            + 自定义模型
+          </button>
         </div>
         <div class="field-input-wrap">
           <select id="modelSelect" class="apple-select">
@@ -788,6 +1061,7 @@
               <option value="gemini-4-neon">gemini-4-neon</option>
               <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
               <option value="gemini-4-carbon">gemini-4-carbon</option>
+              <option value="gemini-helium">gemini-helium</option>
             </optgroup>
             <optgroup label="Gemini 4 Neon · 指定默认强度">
               <option value="gemini-4-neon-low">gemini-4-neon-low</option>
@@ -806,6 +1080,7 @@
               <option value="gemini-4-carbon-medium">gemini-4-carbon-medium</option>
               <option value="gemini-4-carbon-high">gemini-4-carbon-high</option>
             </optgroup>
+            <optgroup id="customModelOptGroup" label="自定义模型（已加入总列表）" class="hidden"></optgroup>
           </select>
           <svg class="select-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
             <polyline points="6 9 12 15 18 9"></polyline>
@@ -967,12 +1242,57 @@
     </aside>
   </div>
 
+  <!-- Custom Model Manager Modal -->
+  <div id="modelModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modelModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <div id="modelModalTitle" class="modal-title">自定义模型管理</div>
+          <div class="modal-subtitle">支持一次填多个模型（换行或逗号分隔），测通后自动加入总列表并写入配置</div>
+        </div>
+        <button id="closeModelModalBtn" type="button" class="modal-close-btn" aria-label="关闭">&times;</button>
+      </div>
+
+      <textarea
+        id="customModelsInput"
+        class="apple-textarea"
+        placeholder="输入一个或多个模型 ID，例如：&#10;gemini-helium-low, gemini-helium-high&#10;gemini-4-lithium"
+        spellcheck="false"
+      ></textarea>
+
+      <div class="modal-options-row">
+        <label class="checkbox-label">
+          <input id="expandEffortsCheck" type="checkbox" />
+          <span>自动展开思考强度 (-low / -medium / -high / -xhigh)</span>
+        </label>
+      </div>
+
+      <div class="modal-actions">
+        <button id="verifyAddModelsBtn" type="button" class="apply-btn">测试连通并加入</button>
+        <button id="syncRemoteModelsBtn" type="button" class="secondary-btn">从网关同步</button>
+        <button id="forceAddModelsBtn" type="button" class="warn-btn hidden">仍加入总列表</button>
+      </div>
+
+      <div id="modalResultBox" class="modal-result hidden">
+        <div id="modalResultText"></div>
+      </div>
+
+      <div class="custom-list-section">
+        <div id="customListTitle" class="custom-list-title">已添加的自定义模型 (0)</div>
+        <div id="customChipsWrap" class="chip-list">
+          <span class="empty-chips">暂无自定义模型，在上方添加后会自动持久化保存。</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
       const PRESET_MODELS = [
         "gemini-4-neon",
         "gemini-4-hydrogen",
         "gemini-4-carbon",
+        "gemini-helium",
         "gemini-4-neon-low",
         "gemini-4-neon-medium",
         "gemini-4-neon-high",
@@ -991,6 +1311,9 @@
         selectedTab: "official",
         savedApiKey: "",
         savedModel: "gemini-4-neon",
+        customModels: [],
+        pendingForceRaw: "",
+        modalBusy: false,
         exePath: "",
         busy: false,
         watcherTimer: null,
@@ -1018,6 +1341,19 @@
         eyeIconOpen: document.getElementById("eyeIconOpen"),
         eyeIconClosed: document.getElementById("eyeIconClosed"),
         modelSelect: document.getElementById("modelSelect"),
+        customModelOptGroup: document.getElementById("customModelOptGroup"),
+        manageModelsBtn: document.getElementById("manageModelsBtn"),
+        modelModal: document.getElementById("modelModal"),
+        closeModelModalBtn: document.getElementById("closeModelModalBtn"),
+        customModelsInput: document.getElementById("customModelsInput"),
+        expandEffortsCheck: document.getElementById("expandEffortsCheck"),
+        verifyAddModelsBtn: document.getElementById("verifyAddModelsBtn"),
+        syncRemoteModelsBtn: document.getElementById("syncRemoteModelsBtn"),
+        forceAddModelsBtn: document.getElementById("forceAddModelsBtn"),
+        modalResultBox: document.getElementById("modalResultBox"),
+        modalResultText: document.getElementById("modalResultText"),
+        customListTitle: document.getElementById("customListTitle"),
+        customChipsWrap: document.getElementById("customChipsWrap"),
         footerHint: document.getElementById("footerHint"),
         applyProxyBtn: document.getElementById("applyProxyBtn"),
         speechBubble: document.getElementById("speechBubble"),
@@ -1039,8 +1375,58 @@
         return window.pywebview && window.pywebview.api ? window.pywebview.api : null;
       }
 
+      function getAllModels() {
+        return [...PRESET_MODELS, ...state.customModels];
+      }
+
+      function renderCustomModelsUI() {
+        const list = state.customModels || [];
+        el.manageModelsBtn.textContent = list.length > 0 ? `+ 自定义 (${list.length})` : "+ 自定义模型";
+
+        // Sync <optgroup> in main dropdown
+        el.customModelOptGroup.innerHTML = "";
+        if (list.length > 0) {
+          list.forEach((modelId) => {
+            const opt = document.createElement("option");
+            opt.value = modelId;
+            opt.textContent = modelId;
+            el.customModelOptGroup.appendChild(opt);
+          });
+          el.customModelOptGroup.classList.remove("hidden");
+        } else {
+          el.customModelOptGroup.classList.add("hidden");
+        }
+
+        // Sync chip list inside modal
+        el.customListTitle.textContent = `已添加的自定义模型 (${list.length})`;
+        el.customChipsWrap.innerHTML = "";
+        if (list.length === 0) {
+          const empty = document.createElement("span");
+          empty.className = "empty-chips";
+          empty.textContent = "暂无自定义模型，在上方添加后会自动持久化保存。";
+          el.customChipsWrap.appendChild(empty);
+          return;
+        }
+        list.forEach((modelId) => {
+          const chip = document.createElement("span");
+          chip.className = "model-chip";
+          const nameSpan = document.createElement("span");
+          nameSpan.textContent = modelId;
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "chip-del";
+          delBtn.title = `移除 ${modelId}`;
+          delBtn.textContent = "×";
+          delBtn.addEventListener("click", () => handleRemoveCustomModel(modelId));
+          chip.appendChild(nameSpan);
+          chip.appendChild(delBtn);
+          el.customChipsWrap.appendChild(chip);
+        });
+      }
+
       function ensureModelOption(modelId) {
-        const target = PRESET_MODELS.includes(modelId) ? modelId : "gemini-4-neon";
+        const all = getAllModels();
+        const target = all.includes(modelId) ? modelId : "gemini-4-neon";
         el.modelSelect.value = target;
       }
 
@@ -1055,7 +1441,169 @@
         el.btnProxy.disabled = busy;
         el.apiKeyInput.disabled = busy;
         el.modelSelect.disabled = busy;
+        el.manageModelsBtn.disabled = busy;
         updateApplyButtonState();
+      }
+
+      function setModalBusy(busy) {
+        state.modalBusy = busy;
+        el.verifyAddModelsBtn.disabled = busy;
+        el.syncRemoteModelsBtn.disabled = busy;
+        el.forceAddModelsBtn.disabled = busy;
+        el.customModelsInput.disabled = busy;
+        el.expandEffortsCheck.disabled = busy;
+      }
+
+      function showModalResult(text, tone, showForceBtn) {
+        el.modalResultText.textContent = text;
+        el.modalResultBox.classList.remove("hidden", "is-ok", "is-warn", "is-error");
+        if (tone === "ok") el.modalResultBox.classList.add("is-ok");
+        else if (tone === "warn") el.modalResultBox.classList.add("is-warn");
+        else if (tone === "error") el.modalResultBox.classList.add("is-error");
+        el.forceAddModelsBtn.classList.toggle("hidden", !showForceBtn);
+      }
+
+      function openModelModal() {
+        if (state.busy) return;
+        state.pendingForceRaw = "";
+        el.modalResultBox.classList.add("hidden");
+        el.forceAddModelsBtn.classList.add("hidden");
+        renderCustomModelsUI();
+        el.modelModal.classList.remove("hidden");
+        el.customModelsInput.focus();
+      }
+
+      function closeModelModal() {
+        if (state.modalBusy) return;
+        el.modelModal.classList.add("hidden");
+      }
+
+      async function handleVerifyAndAddModels(forceAdd) {
+        const api = getApi();
+        if (!api || typeof api.verify_and_add_models !== "function") {
+          showModalResult("未连接到 Python 后端，请通过 main.py 启动程序。", "error", false);
+          return;
+        }
+        const raw = forceAdd
+          ? (state.pendingForceRaw || el.customModelsInput.value)
+          : el.customModelsInput.value;
+        if (!raw.trim()) {
+          showModalResult("请先输入至少一个模型名称（可用换行或逗号分隔多个）。", "error", false);
+          el.customModelsInput.focus();
+          return;
+        }
+
+        const apiKey = el.apiKeyInput.value.trim();
+        const expandEfforts = Boolean(el.expandEffortsCheck.checked);
+
+        setModalBusy(true);
+        showModalResult(
+          forceAdd ? "正在将自定义模型加入总列表..." : "正在连接米醋网关检测模型可用性...",
+          "neutral",
+          false
+        );
+
+        try {
+          const res = await api.verify_and_add_models(raw, apiKey, expandEfforts, Boolean(forceAdd));
+          if (!res || !res.ok) {
+            const canForce = Boolean(res && res.pending_models && res.pending_models.length > 0);
+            if (canForce) {
+              state.pendingForceRaw = res.pending_models.join("\n");
+            }
+            showModalResult((res && res.error) || "模型检测失败，请重试。", "error", canForce);
+            return;
+          }
+
+          state.customModels = Array.isArray(res.custom_models) ? res.custom_models : state.customModels;
+          renderCustomModelsUI();
+
+          if (res.added && res.added.length > 0) {
+            state.savedModel = res.added[0];
+            ensureModelOption(state.savedModel);
+            saveDraftQuietly();
+            el.customModelsInput.value = "";
+            state.pendingForceRaw = "";
+            showBubble(
+              `已新增 ${res.added.length} 个模型到总列表（${res.added.slice(0, 3).join("、")}${res.added.length > 3 ? " 等" : ""}），点「更新并应用」即可同步给 Antigravity~`,
+              "proxy"
+            );
+          }
+
+          if (res.blocked_by_policy) {
+            state.pendingForceRaw = (res.pending_models || []).join("\n");
+            showModalResult(res.message, "warn", true);
+            return;
+          }
+
+          const hasUnreachable = Array.isArray(res.unreachable) && res.unreachable.length > 0;
+          if (hasUnreachable) {
+            const failedNames = res.unreachable.map((item) => item.model).join(", ");
+            state.pendingForceRaw = res.unreachable.map((item) => item.model).join("\n");
+            const summary = `${res.message || ""} 未连通：${failedNames}（若确认模型广场已上线，可点「仍加入总列表」）。`;
+            showModalResult(summary.trim(), res.added && res.added.length ? "warn" : "error", true);
+            return;
+          }
+
+          state.pendingForceRaw = "";
+          showModalResult(res.message || "已完成处理。", "ok", false);
+        } catch (err) {
+          showModalResult(`检测异常：${err && err.message ? err.message : String(err)}`, "error", false);
+        } finally {
+          setModalBusy(false);
+        }
+      }
+
+      async function handleSyncRemoteModels() {
+        const api = getApi();
+        if (!api || typeof api.sync_remote_models !== "function") {
+          showModalResult("未连接到 Python 后端，请通过 main.py 启动程序。", "error", false);
+          return;
+        }
+        const apiKey = el.apiKeyInput.value.trim();
+        setModalBusy(true);
+        showModalResult("正在从米醋网关拉取可用模型目录...", "neutral", false);
+        try {
+          const res = await api.sync_remote_models(apiKey);
+          if (!res || !res.ok) {
+            showModalResult(
+              (res && res.error) || "拉取远端模型失败。",
+              res && res.blocked_by_policy ? "warn" : "error",
+              false
+            );
+            return;
+          }
+          state.customModels = Array.isArray(res.custom_models) ? res.custom_models : state.customModels;
+          renderCustomModelsUI();
+          if (res.added && res.added.length > 0) {
+            ensureModelOption(el.modelSelect.value);
+            showBubble(`从米醋网关同步了 ${res.added.length} 个新模型到总列表！`, "proxy");
+          }
+          showModalResult(res.message || "同步完成。", "ok", false);
+        } catch (err) {
+          showModalResult(`同步异常：${err && err.message ? err.message : String(err)}`, "error", false);
+        } finally {
+          setModalBusy(false);
+        }
+      }
+
+      async function handleRemoveCustomModel(modelId) {
+        const api = getApi();
+        if (!api || typeof api.remove_custom_model !== "function" || state.modalBusy) return;
+        setModalBusy(true);
+        try {
+          const res = await api.remove_custom_model(modelId);
+          if (res && res.ok) {
+            state.customModels = Array.isArray(res.custom_models) ? res.custom_models : [];
+            renderCustomModelsUI();
+            state.savedModel = res.default_model || "gemini-4-neon";
+            ensureModelOption(state.savedModel);
+            showModalResult(`已从总列表移除：${modelId}`, "ok", false);
+          }
+        } catch (err) {
+          showModalResult(`移除失败：${err && err.message ? err.message : String(err)}`, "error", false);
+        } finally {
+          setModalBusy(false);
+        }
       }
 
       function setSelectedTabVisuals(tab) {
@@ -1398,7 +1946,9 @@
 
           state.assets = res.assets || state.assets;
           state.savedApiKey = res.api_key || "";
-          state.savedModel = PRESET_MODELS.includes(res.default_model)
+          state.customModels = Array.isArray(res.custom_models) ? res.custom_models : [];
+          renderCustomModelsUI();
+          state.savedModel = getAllModels().includes(res.default_model)
             ? res.default_model
             : "gemini-4-neon";
           state.exePath = res.antigravity_exe_path || "";
@@ -1435,6 +1985,20 @@
 
       el.apiKeyInput.addEventListener("blur", saveDraftQuietly);
       el.modelSelect.addEventListener("change", saveDraftQuietly);
+
+      el.manageModelsBtn.addEventListener("click", openModelModal);
+      el.closeModelModalBtn.addEventListener("click", closeModelModal);
+      el.modelModal.addEventListener("click", (evt) => {
+        if (evt.target === el.modelModal) closeModelModal();
+      });
+      document.addEventListener("keydown", (evt) => {
+        if (evt.key === "Escape" && !el.modelModal.classList.contains("hidden")) {
+          closeModelModal();
+        }
+      });
+      el.verifyAddModelsBtn.addEventListener("click", () => handleVerifyAndAddModels(false));
+      el.forceAddModelsBtn.addEventListener("click", () => handleVerifyAndAddModels(true));
+      el.syncRemoteModelsBtn.addEventListener("click", handleSyncRemoteModels);
 
       el.toggleKeyBtn.addEventListener("click", () => {
         const isPassword = el.apiKeyInput.type === "password";

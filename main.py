@@ -9,6 +9,9 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +32,14 @@ ADMIN_CONFIG_DIR = Path(r"C:\ProgramData\Antigravity")
 ADMIN_CONFIG_PATH = ADMIN_CONFIG_DIR / "admin_settings.json"
 MICU_GATEWAY_URL = "https://www.micuapi.ai"
 DEFAULT_MODEL = "gemini-4-neon"
+EFFORT_SUFFIXES = ("low", "medium", "high", "xhigh")
+MODEL_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
+BASE_PRESET_MODELS = [
+    "gemini-4-neon",
+    "gemini-4-hydrogen",
+    "gemini-4-carbon",
+    "gemini-helium",
+]
 MICU_MODEL_LIST = [
     {"modelId": "gemini-4-neon-low"},
     {"modelId": "gemini-4-neon-medium"},
@@ -41,13 +52,11 @@ MICU_MODEL_LIST = [
     {"modelId": "gemini-4-carbon-low"},
     {"modelId": "gemini-4-carbon-medium"},
     {"modelId": "gemini-4-carbon-high"},
+    {"modelId": "gemini-helium"},
 ]
-PRESET_MODELS = [
-    "gemini-4-neon",
-    "gemini-4-hydrogen",
-    "gemini-4-carbon",
-    *(item["modelId"] for item in MICU_MODEL_LIST),
-]
+PRESET_MODELS = list(
+    dict.fromkeys([*BASE_PRESET_MODELS, *(item["modelId"] for item in MICU_MODEL_LIST)])
+)
 PORTRAIT_NAMES = ("idle", "proxy_mode", "official_mode", "error")
 
 
@@ -152,9 +161,44 @@ class SwitcherAPI:
         serialized = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
         path.write_text(serialized, encoding="utf-8", newline="\n")
 
-    def _normalize_model(self, model: str | None) -> str:
+    def _sanitize_custom_models(self, raw_models: Any) -> list[str]:
+        if not isinstance(raw_models, (list, tuple)):
+            return []
+        preset_set = set(PRESET_MODELS)
+        seen: set[str] = set()
+        result: list[str] = []
+        for item in raw_models:
+            cleaned = str(item or "").strip()
+            if not cleaned or cleaned in preset_set or cleaned in seen:
+                continue
+            if not MODEL_ID_PATTERN.match(cleaned):
+                continue
+            seen.add(cleaned)
+            result.append(cleaned)
+        return result
+
+    def _get_all_models(self, custom_models: list[str] | None = None) -> list[str]:
+        custom = self._sanitize_custom_models(
+            self._load_local_state().get("custom_models", []) if custom_models is None else custom_models
+        )
+        return [*PRESET_MODELS, *custom]
+
+    def _build_admin_model_list(self, custom_models: list[str] | None = None) -> list[dict[str, str]]:
+        custom = self._sanitize_custom_models(
+            self._load_local_state().get("custom_models", []) if custom_models is None else custom_models
+        )
+        items = [dict(item) for item in MICU_MODEL_LIST]
+        existing_ids = {item["modelId"] for item in items}
+        for model_id in custom:
+            if model_id not in existing_ids:
+                items.append({"modelId": model_id})
+                existing_ids.add(model_id)
+        return items
+
+    def _normalize_model(self, model: str | None, allowed_models: list[str] | None = None) -> str:
         cleaned = str(model or "").strip()
-        return cleaned if cleaned in PRESET_MODELS else DEFAULT_MODEL
+        allowed = PRESET_MODELS if allowed_models is None else allowed_models
+        return cleaned if cleaned in allowed else DEFAULT_MODEL
 
     def _get_admin_mode_info(self) -> tuple[bool, dict[str, Any] | None]:
         admin_data = self._read_json_file(self._admin_config_path)
@@ -162,7 +206,7 @@ class SwitcherAPI:
         is_proxy = isinstance(gateway, dict) and gateway.get("enabled") is True
         return is_proxy, admin_data
 
-    def _load_local_state(self) -> dict[str, str]:
+    def _load_local_state(self) -> dict[str, Any]:
         raw = self._read_json_file(self._local_state_path)
         migrated_from_legacy = False
         if raw is None and self._legacy_local_state_path != self._local_state_path:
@@ -171,10 +215,13 @@ class SwitcherAPI:
                 raw = legacy
                 migrated_from_legacy = True
         raw = raw or {}
-        state = {
+        custom_models = self._sanitize_custom_models(raw.get("custom_models"))
+        all_models = [*PRESET_MODELS, *custom_models]
+        state: dict[str, Any] = {
             "api_key": str(raw.get("api_key") or "").strip(),
-            "default_model": self._normalize_model(raw.get("default_model")),
+            "default_model": self._normalize_model(raw.get("default_model"), all_models),
             "antigravity_exe_path": str(raw.get("antigravity_exe_path") or "").strip(),
+            "custom_models": custom_models,
         }
         if migrated_from_legacy:
             try:
@@ -189,16 +236,180 @@ class SwitcherAPI:
         api_key: str | None = None,
         default_model: str | None = None,
         antigravity_exe_path: str | None = None,
-    ) -> dict[str, str]:
+        custom_models: list[str] | None = None,
+    ) -> dict[str, Any]:
         state = self._load_local_state()
+        if custom_models is not None:
+            state["custom_models"] = self._sanitize_custom_models(custom_models)
+        all_models = [*PRESET_MODELS, *state["custom_models"]]
         if api_key is not None:
             state["api_key"] = api_key.strip()
         if default_model is not None:
-            state["default_model"] = self._normalize_model(default_model)
+            state["default_model"] = self._normalize_model(default_model, all_models)
+        else:
+            state["default_model"] = self._normalize_model(state["default_model"], all_models)
         if antigravity_exe_path is not None:
             state["antigravity_exe_path"] = antigravity_exe_path.strip()
         self._write_json_utf8_no_bom(self._local_state_path, state)
         return state
+
+    def _strip_effort_suffix(self, model_id: str) -> str:
+        lower = model_id.lower()
+        for suffix in EFFORT_SUFFIXES:
+            token = f"-{suffix}"
+            if lower.endswith(token) and len(model_id) > len(token):
+                return model_id[: -len(token)]
+        return model_id
+
+    def _parse_model_inputs(
+        self, raw_models: str, expand_efforts: bool = False
+    ) -> tuple[list[str], list[str]]:
+        tokens = [tok.strip() for tok in re.split(r"[\r\n,，;；\s]+", str(raw_models or "")) if tok.strip()]
+        valid: list[str] = []
+        invalid: list[str] = []
+        seen: set[str] = set()
+
+        for token in tokens:
+            cleaned = token[7:] if token.startswith("models/") else token
+            if not MODEL_ID_PATTERN.match(cleaned):
+                if token not in invalid:
+                    invalid.append(token)
+                continue
+
+            to_add = [cleaned]
+            if expand_efforts and self._strip_effort_suffix(cleaned) == cleaned:
+                to_add.extend(f"{cleaned}-{suffix}" for suffix in EFFORT_SUFFIXES)
+
+            for item in to_add:
+                if item not in seen:
+                    seen.add(item)
+                    valid.append(item)
+
+        return valid, invalid
+
+    def _http_get_json(
+        self, url: str, headers: dict[str, str], timeout: float = 8.0
+    ) -> tuple[int, Any, str]:
+        req = urllib.request.Request(url, headers=headers, method="GET")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                status = int(getattr(resp, "status", 200))
+                body = resp.read().decode("utf-8", errors="replace")
+                try:
+                    return status, json.loads(body), ""
+                except Exception:
+                    return status, None, "响应不是有效的 JSON"
+        except urllib.error.HTTPError as exc:
+            err_body = ""
+            try:
+                err_body = exc.read().decode("utf-8", errors="replace")[:300]
+            except Exception:
+                pass
+            return int(exc.code), None, err_body or str(exc.reason)
+        except Exception as exc:
+            return 0, None, str(exc)
+
+    def _extract_model_ids_from_catalog(self, payload: Any) -> list[str]:
+        if not isinstance(payload, dict):
+            return []
+        found: list[str] = []
+        seen: set[str] = set()
+
+        # Gemini / GenAI format: {"models": [{"name": "models/gemini-helium"}]}
+        if isinstance(payload.get("models"), list):
+            for entry in payload["models"]:
+                if isinstance(entry, dict):
+                    raw_name = str(entry.get("name") or entry.get("id") or "").strip()
+                else:
+                    raw_name = str(entry or "").strip()
+                if raw_name.startswith("models/"):
+                    raw_name = raw_name[7:]
+                if raw_name and MODEL_ID_PATTERN.match(raw_name) and raw_name not in seen:
+                    seen.add(raw_name)
+                    found.append(raw_name)
+
+        # OpenAI / New API format: {"data": [{"id": "gemini-helium"}]}
+        if isinstance(payload.get("data"), list):
+            for entry in payload["data"]:
+                if isinstance(entry, dict):
+                    raw_id = str(entry.get("id") or entry.get("name") or "").strip()
+                else:
+                    raw_id = str(entry or "").strip()
+                if raw_id.startswith("models/"):
+                    raw_id = raw_id[7:]
+                if raw_id and MODEL_ID_PATTERN.match(raw_id) and raw_id not in seen:
+                    seen.add(raw_id)
+                    found.append(raw_id)
+
+        return found
+
+    def _fetch_remote_catalog(self, api_key: str) -> dict[str, Any]:
+        """Query read-only model list endpoints on Micu gateway without consuming tokens."""
+        base = MICU_GATEWAY_URL.rstrip("/")
+        endpoints = (
+            (
+                f"{base}/v1beta/models",
+                {
+                    "x-goog-api-key": api_key,
+                    "Authorization": f"Bearer {api_key}",
+                    "Accept": "application/json",
+                },
+            ),
+            (
+                f"{base}/v1/models",
+                {
+                    "Authorization": f"Bearer {api_key}",
+                    "Accept": "application/json",
+                },
+            ),
+        )
+        saw_blocked = False
+        saw_unauth = False
+        last_error = ""
+
+        for url, headers in endpoints:
+            status, payload, err = self._http_get_json(url, headers)
+            if status == 200:
+                models = self._extract_model_ids_from_catalog(payload)
+                if models:
+                    return {"status": "ok", "models": models, "source": url, "error": ""}
+            elif status == 401:
+                saw_unauth = True
+                last_error = err or "401 Unauthorized"
+            elif status == 403:
+                saw_blocked = True
+                last_error = err or "403 Forbidden"
+            else:
+                last_error = err or (f"HTTP {status}" if status else "网络连接失败")
+
+        if saw_unauth:
+            return {"status": "unauthorized", "models": [], "source": "", "error": last_error}
+        if saw_blocked:
+            return {"status": "blocked", "models": [], "source": "", "error": last_error}
+        return {"status": "unavailable", "models": [], "source": "", "error": last_error}
+
+    def _probe_single_model(self, api_key: str, model_id: str) -> tuple[str, str]:
+        """Fallback read-only probe for a single model via GenAI metadata endpoint."""
+        base = MICU_GATEWAY_URL.rstrip("/")
+        quoted = urllib.parse.quote(model_id, safe="")
+        url = f"{base}/v1beta/models/{quoted}"
+        status, _, err = self._http_get_json(
+            url,
+            {
+                "x-goog-api-key": api_key,
+                "Authorization": f"Bearer {api_key}",
+                "Accept": "application/json",
+            },
+        )
+        if status == 200:
+            return "reachable", ""
+        if status == 401:
+            return "unauthorized", err or "API Key 无效 (401)"
+        if status == 403:
+            return "blocked", err or "403 Forbidden"
+        if status in (400, 404):
+            return "not_found", err or f"模型不存在 ({status})"
+        return "error", err or (f"HTTP {status}" if status else "网络连接失败")
 
     def _resolve_portrait_data_uris(self) -> dict[str, str]:
         """Load portrait PNGs from external ui/assets first, then bundled ui/assets."""
@@ -789,9 +1000,11 @@ class SwitcherAPI:
     def save_draft_settings(self, api_key: str, model: str = DEFAULT_MODEL) -> dict[str, Any]:
         """Persist API key and model selection to local_state.json without touching IDE or admin config."""
         try:
+            state = self._load_local_state()
+            all_models = self._get_all_models(state["custom_models"])
             saved = self._save_local_state(
                 api_key=str(api_key or "").strip(),
-                default_model=self._normalize_model(model),
+                default_model=self._normalize_model(model, all_models),
             )
         except Exception as exc:
             return {"ok": False, "error": f"保存本地草稿失败：{exc}"}
@@ -799,10 +1012,272 @@ class SwitcherAPI:
             "ok": True,
             "api_key": saved["api_key"],
             "default_model": saved["default_model"],
+            "custom_models": saved["custom_models"],
+            "all_models": self._get_all_models(saved["custom_models"]),
+        }
+
+    def verify_and_add_models(
+        self,
+        raw_models: str,
+        api_key: str = "",
+        expand_efforts: bool = False,
+        force_add: bool = False,
+    ) -> dict[str, Any]:
+        """Batch-parse custom model IDs, probe connectivity, and auto-add reachable ones to the list."""
+        candidates, invalid = self._parse_model_inputs(raw_models, expand_efforts=bool(expand_efforts))
+        state = self._load_local_state()
+        custom_models = list(state["custom_models"])
+        existing_all = set(self._get_all_models(custom_models))
+
+        if not candidates:
+            err_msg = "请输入至少一个有效的模型名称（支持换行或逗号分隔多个）。"
+            if invalid:
+                err_msg = f"输入的模型名称格式无效：{', '.join(invalid)}"
+            return {
+                "ok": False,
+                "error": err_msg,
+                "invalid": invalid,
+                "custom_models": custom_models,
+                "all_models": self._get_all_models(custom_models),
+                "default_model": state["default_model"],
+            }
+
+        already_exists = [m for m in candidates if m in existing_all]
+        to_check = [m for m in candidates if m not in existing_all]
+
+        if not to_check:
+            return {
+                "ok": True,
+                "added": [],
+                "already_exists": already_exists,
+                "unreachable": [],
+                "invalid": invalid,
+                "blocked_by_policy": False,
+                "pending_models": [],
+                "custom_models": custom_models,
+                "all_models": self._get_all_models(custom_models),
+                "default_model": state["default_model"],
+                "message": "这些模型已经在总列表里了，无需重复添加~",
+            }
+
+        if force_add:
+            saved = self._save_local_state(custom_models=[*custom_models, *to_check])
+            return {
+                "ok": True,
+                "added": to_check,
+                "already_exists": already_exists,
+                "unreachable": [],
+                "invalid": invalid,
+                "blocked_by_policy": False,
+                "pending_models": [],
+                "custom_models": saved["custom_models"],
+                "all_models": self._get_all_models(saved["custom_models"]),
+                "default_model": saved["default_model"],
+                "message": f"已将 {len(to_check)} 个自定义模型加入总列表，点击「更新并应用」即可同步到 Antigravity~",
+            }
+
+        cleaned_key = str(api_key or state["api_key"] or "").strip()
+        if not cleaned_key:
+            return {
+                "ok": False,
+                "error": "请先填写米醋 API Key 再测试模型连通性（或勾选/点击直接加入）。",
+                "invalid": invalid,
+                "pending_models": to_check,
+                "blocked_by_policy": False,
+                "custom_models": custom_models,
+                "all_models": self._get_all_models(custom_models),
+                "default_model": state["default_model"],
+            }
+
+        catalog = self._fetch_remote_catalog(cleaned_key)
+        reachable: list[str] = []
+        unreachable: list[dict[str, str]] = []
+
+        if catalog["status"] == "unauthorized":
+            return {
+                "ok": False,
+                "error": "API Key 无效或已过期 (401)，请检查米醋 API Key 后重试。",
+                "invalid": invalid,
+                "custom_models": custom_models,
+                "all_models": self._get_all_models(custom_models),
+                "default_model": state["default_model"],
+            }
+
+        if catalog["status"] == "blocked":
+            return {
+                "ok": True,
+                "added": [],
+                "already_exists": already_exists,
+                "unreachable": [],
+                "invalid": invalid,
+                "blocked_by_policy": True,
+                "pending_models": to_check,
+                "custom_models": custom_models,
+                "all_models": self._get_all_models(custom_models),
+                "default_model": state["default_model"],
+                "message": "米醋 vip_3_anti 策略拒绝了外部探测 (403)。若已在模型广场确认可用，可点「仍加入总列表」直接添加。",
+            }
+
+        if catalog["status"] == "ok":
+            remote_set = set(catalog["models"])
+            remote_lower = {m.lower() for m in remote_set}
+            for model_id in to_check:
+                base_id = self._strip_effort_suffix(model_id)
+                if (
+                    model_id in remote_set
+                    or model_id.lower() in remote_lower
+                    or base_id in remote_set
+                    or base_id.lower() in remote_lower
+                ):
+                    reachable.append(model_id)
+                else:
+                    unreachable.append({"model": model_id, "reason": "远端可用模型清单中未找到该模型"})
+        else:
+            # Fallback: probe each unique base model individually
+            probe_cache: dict[str, tuple[str, str]] = {}
+            for model_id in to_check:
+                probe_target = self._strip_effort_suffix(model_id)
+                if probe_target not in probe_cache:
+                    probe_cache[probe_target] = self._probe_single_model(cleaned_key, probe_target)
+                status_tag, detail = probe_cache[probe_target]
+                if status_tag == "unauthorized":
+                    return {
+                        "ok": False,
+                        "error": "API Key 无效或已过期 (401)，请检查米醋 API Key 后重试。",
+                        "invalid": invalid,
+                        "custom_models": custom_models,
+                        "all_models": self._get_all_models(custom_models),
+                        "default_model": state["default_model"],
+                    }
+                if status_tag == "blocked":
+                    return {
+                        "ok": True,
+                        "added": [],
+                        "already_exists": already_exists,
+                        "unreachable": [],
+                        "invalid": invalid,
+                        "blocked_by_policy": True,
+                        "pending_models": to_check,
+                        "custom_models": custom_models,
+                        "all_models": self._get_all_models(custom_models),
+                        "default_model": state["default_model"],
+                        "message": "米醋 vip_3_anti 策略拒绝了外部探测 (403)。若已在模型广场确认可用，可点「仍加入总列表」直接添加。",
+                    }
+                if status_tag == "reachable":
+                    reachable.append(model_id)
+                else:
+                    unreachable.append({"model": model_id, "reason": detail or "无法连通"})
+
+        saved = state
+        if reachable:
+            saved = self._save_local_state(custom_models=[*custom_models, *reachable])
+
+        parts: list[str] = []
+        if reachable:
+            parts.append(f"已连通并自动加入 {len(reachable)} 个模型")
+        if already_exists:
+            parts.append(f"{len(already_exists)} 个已在列表中")
+        if unreachable:
+            parts.append(f"{len(unreachable)} 个未连通")
+        if invalid:
+            parts.append(f"{len(invalid)} 个格式无效")
+
+        return {
+            "ok": True,
+            "added": reachable,
+            "already_exists": already_exists,
+            "unreachable": unreachable,
+            "invalid": invalid,
+            "blocked_by_policy": False,
+            "pending_models": [item["model"] for item in unreachable],
+            "custom_models": saved["custom_models"],
+            "all_models": self._get_all_models(saved["custom_models"]),
+            "default_model": saved["default_model"],
+            "message": "，".join(parts) + ("。" if parts else ""),
+        }
+
+    def sync_remote_models(self, api_key: str = "") -> dict[str, Any]:
+        """Fetch available models from Micu gateway and automatically add any new ones to the list."""
+        state = self._load_local_state()
+        custom_models = list(state["custom_models"])
+        cleaned_key = str(api_key or state["api_key"] or "").strip()
+        if not cleaned_key:
+            return {
+                "ok": False,
+                "error": "请先填写米醋 API Key 再从网关拉取模型列表！",
+                "custom_models": custom_models,
+                "all_models": self._get_all_models(custom_models),
+                "default_model": state["default_model"],
+            }
+
+        catalog = self._fetch_remote_catalog(cleaned_key)
+        if catalog["status"] == "unauthorized":
+            return {
+                "ok": False,
+                "error": "API Key 无效或已过期 (401)，无法拉取模型列表。",
+                "custom_models": custom_models,
+                "all_models": self._get_all_models(custom_models),
+                "default_model": state["default_model"],
+            }
+        if catalog["status"] == "blocked":
+            return {
+                "ok": False,
+                "blocked_by_policy": True,
+                "error": "米醋 vip_3_anti 限制了外部脚本直接拉取模型目录 (403)，请在上方手动填写模型名后直接加入。",
+                "custom_models": custom_models,
+                "all_models": self._get_all_models(custom_models),
+                "default_model": state["default_model"],
+            }
+        if catalog["status"] != "ok":
+            return {
+                "ok": False,
+                "error": f"暂未拉取到远端模型目录（{catalog['error'] or '接口不可用'}），请在上方手动填写添加。",
+                "custom_models": custom_models,
+                "all_models": self._get_all_models(custom_models),
+                "default_model": state["default_model"],
+            }
+
+        remote_models: list[str] = catalog["models"]
+        gemini_models = [m for m in remote_models if "gemini" in m.lower()]
+        target_models = gemini_models if gemini_models else remote_models
+        existing_all = set(self._get_all_models(custom_models))
+        new_models = [m for m in target_models if m not in existing_all]
+
+        saved = state
+        if new_models:
+            saved = self._save_local_state(custom_models=[*custom_models, *new_models])
+
+        msg = (
+            f"已从网关同步并新增 {len(new_models)} 个模型：{', '.join(new_models)}"
+            if new_models
+            else f"远端共检测到 {len(target_models)} 个模型，当前总列表已全部包含~"
+        )
+        return {
+            "ok": True,
+            "added": new_models,
+            "total_remote": len(target_models),
+            "custom_models": saved["custom_models"],
+            "all_models": self._get_all_models(saved["custom_models"]),
+            "default_model": saved["default_model"],
+            "message": msg,
+        }
+
+    def remove_custom_model(self, model_id: str) -> dict[str, Any]:
+        """Remove a custom model from local_state.json and keep default_model valid."""
+        target = str(model_id or "").strip()
+        state = self._load_local_state()
+        remaining = [m for m in state["custom_models"] if m != target]
+        saved = self._save_local_state(custom_models=remaining)
+        return {
+            "ok": True,
+            "removed": target,
+            "custom_models": saved["custom_models"],
+            "all_models": self._get_all_models(saved["custom_models"]),
+            "default_model": saved["default_model"],
         }
 
     def get_status(self) -> dict[str, Any]:
-        """Return current mode, saved settings, preset models, and resolved portrait URIs."""
+        """Return current mode, saved settings, preset/custom models, and resolved portrait URIs."""
         is_proxy, admin_data = self._get_admin_mode_info()
         gateway = admin_data.get("gateway") if isinstance(admin_data, dict) else None
         models_cfg = admin_data.get("models") if isinstance(admin_data, dict) else None
@@ -812,6 +1287,8 @@ class SwitcherAPI:
         api_key = state["api_key"]
         default_model = state["default_model"]
         exe_path = state["antigravity_exe_path"]
+        custom_models = state["custom_models"]
+        all_models = self._get_all_models(custom_models)
 
         # Opportunistically record running client path if not yet known or stale
         if not self._is_valid_antigravity_exe(exe_path):
@@ -828,7 +1305,7 @@ class SwitcherAPI:
             and isinstance(models_cfg, dict)
             and models_cfg.get("defaultModelId")
         ):
-            default_model = self._normalize_model(models_cfg.get("defaultModelId"))
+            default_model = self._normalize_model(models_cfg.get("defaultModelId"), all_models)
 
         return {
             "ok": True,
@@ -838,6 +1315,8 @@ class SwitcherAPI:
             "antigravity_exe_path": exe_path,
             "admin_config_exists": self._admin_config_path.is_file(),
             "preset_models": PRESET_MODELS,
+            "custom_models": custom_models,
+            "all_models": all_models,
             "assets": self._resolve_portrait_data_uris(),
         }
 
@@ -850,7 +1329,10 @@ class SwitcherAPI:
                 "error": "请先填写米醋 API Key 再切换中转模式！",
             }
 
-        cleaned_model = self._normalize_model(model)
+        state = self._load_local_state()
+        custom_models = state["custom_models"]
+        all_models = self._get_all_models(custom_models)
+        cleaned_model = self._normalize_model(model, all_models)
 
         try:
             self._save_local_state(api_key=cleaned_key, default_model=cleaned_model)
@@ -858,7 +1340,7 @@ class SwitcherAPI:
             is_proxy, admin_data = self._get_admin_mode_info()
             gateway = admin_data.get("gateway") if isinstance(admin_data, dict) else {}
             models_cfg = admin_data.get("models") if isinstance(admin_data, dict) else {}
-            expected_model_list = [dict(item) for item in MICU_MODEL_LIST]
+            expected_model_list = self._build_admin_model_list(custom_models)
             config_matches = (
                 is_proxy
                 and isinstance(gateway, dict)
