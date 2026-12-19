@@ -632,6 +632,27 @@ class TestSwitcherAPI(unittest.TestCase):
         self.assertEqual(rm_res["custom_models"], [])
         self.assertEqual(rm_res["default_model"], "gemini-4-neon")
 
+    def test_set_language_persists_and_localizes_backend_messages(self):
+        res_en = self.api.set_language("en-US")
+        self.assertTrue(res_en["ok"])
+        self.assertEqual(res_en["language"], "en")
+
+        with mock.patch.object(main.psutil, "process_iter", return_value=[]):
+            status = self.api.get_status()
+        self.assertEqual(status["language"], "en")
+
+        err_en = self.api.switch_to_proxy("   ", "gemini-4-neon")
+        self.assertFalse(err_en["ok"])
+        self.assertIn("Please enter your Micu API Key", err_en["error"])
+
+        res_zh = self.api.set_language("zh-CN")
+        self.assertTrue(res_zh["ok"])
+        self.assertEqual(res_zh["language"], "zh-CN")
+
+        err_zh = self.api.switch_to_proxy("   ", "gemini-4-neon")
+        self.assertFalse(err_zh["ok"])
+        self.assertIn("请先填写米醋 API Key", err_zh["error"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

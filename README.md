@@ -1,5 +1,7 @@
 # Antigravity Switcher
 
+**简体中文** | [English](./README.en.md)
+
 一个基于 Python + `pywebview` 开发的 Windows 桌面小工具，用于一键在 **米醋 API 中转模式** 与 **Google 官方默认模式** 之间切换 Google Antigravity App 配置。
 
 ## 界面预览
@@ -8,7 +10,7 @@
 
 ## 主要特性
 
-- **苹果风格毛玻璃 UI**：固定 `720×460` 窗口，纯离线标准 CSS（无外部 CDN 依赖），macOS 分段切换控制器，API Key 掩码/明文切换，预设模型下拉选择（含 `gemini-4-neon`、`gemini-4-hydrogen`、`gemini-4-carbon`、`gemini-helium` 及思考强度档位）。
+- **苹果风格毛玻璃 UI & 中英双语（i18n）**：固定 `780×500` 窗口，纯离线标准 CSS（无外部 CDN 依赖），右上角支持「中 / EN」一键切换并自动记忆语言偏好，macOS 分段切换控制器，API Key 掩码/明文切换，预设模型下拉选择（含 `gemini-4-neon`、`gemini-4-hydrogen`、`gemini-4-carbon`、`gemini-helium` 及思考强度档位）。
 - **自定义模型管理（免重打包扩展）**：点击「+ 自定义模型」支持一次手填多个模型 ID（换行或逗号分隔、可选自动展开思考强度后缀），自动向米醋网关测试连通性并将可用模型加入总列表与 `admin_settings.json`；也支持一键从网关同步目录或在 `vip_3_anti` 403 策略限制时手动确认加入。
 - **四态立绘联动**：内置 Gemini 娘立绘（待机 / 中转模式 / 官方直连 / 错误提示），并支持通过同级目录 `ui/assets/*.png` 热替换。
 - **自动 UAC 提权与安全配置读写**：读写 `C:\ProgramData\Antigravity\admin_settings.json`（UTF-8 无 BOM），切回官方模式时自动清理配置与空目录。
@@ -20,7 +22,7 @@
 
 - **Antigravity 系统网关配置**：`C:\ProgramData\Antigravity\admin_settings.json`
   - 切换到米醋中转模式时写入（UTF-8 无 BOM），切回 Google 官方模式时自动删除并清理空目录。
-- **切换器本地状态（API Key / 默认模型 / 客户端路径）**：`%APPDATA%\AntigravitySwitcher\local_state.json`
+- **切换器本地状态（API Key / 默认模型 / 自定义模型 / 语言 / 客户端路径）**：`%APPDATA%\AntigravitySwitcher\local_state.json`
   - 实际路径通常为 `C:\Users\<用户名>\AppData\Roaming\AntigravitySwitcher\local_state.json`。
   - 状态文件独立存放在系统用户目录中，将 `.exe` 放在桌面或任意文件夹都不会在旁边生成杂文件；若同级目录存在旧版 `local_state.json`，首次启动时会自动迁移读取。
 

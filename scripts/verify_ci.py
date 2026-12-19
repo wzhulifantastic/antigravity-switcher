@@ -35,6 +35,7 @@ def check_ui() -> None:
         "api.verify_and_add_models",
         "api.sync_remote_models",
         "api.remove_custom_model",
+        "api.set_language",
     ]
     for token in required_tokens:
         assert token in html, f"Missing token in ui/index.html: {token}"

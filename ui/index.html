@@ -67,7 +67,7 @@
       display: flex;
       align-items: center;
       padding: 20px 22px;
-      gap: 16px;
+      gap: 18px;
       transition: background 0.6s ease;
     }
 
@@ -116,7 +116,7 @@
     .glass-card {
       position: relative;
       z-index: 2;
-      width: 416px;
+      width: 430px;
       flex-shrink: 0;
       padding: 22px 22px 18px;
       border-radius: 24px;
@@ -431,7 +431,7 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      max-width: 240px;
+      max-width: 256px;
     }
 
     /* Right Character Stage */
@@ -439,34 +439,57 @@
       position: relative;
       z-index: 2;
       flex: 1;
+      min-width: 0;
       height: 100%;
+      min-height: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: flex-end;
-      padding-top: 6px;
+      justify-content: flex-start;
+      padding-top: 2px;
     }
 
     /* Speech Bubble */
     .speech-bubble {
       position: relative;
       width: 100%;
-      min-height: 62px;
+      flex-shrink: 0;
+      min-height: 58px;
       margin-bottom: 10px;
-      padding: 11px 14px;
+      padding: 10px 14px;
       border-radius: 18px;
       background: rgba(255, 255, 255, 0.84);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.92);
       box-shadow: 0 12px 28px rgba(34, 48, 92, 0.08);
-      font-size: 12.2px;
-      line-height: 1.5;
+      font-size: 12px;
+      line-height: 1.48;
       color: #334155;
       display: flex;
       align-items: center;
       transition: background 0.3s ease, border-color 0.3s ease, color 0.3s ease,
         transform 0.3s ease;
+    }
+
+    .speech-text {
+      display: block;
+      width: 100%;
+      max-height: 108px;
+      overflow-y: auto;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+    }
+
+    .speech-text::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .speech-text::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
     }
 
     .speech-bubble::after {
@@ -531,7 +554,8 @@
     .portrait-wrap {
       position: relative;
       width: 100%;
-      height: 318px;
+      flex: 1 1 0;
+      min-height: 0;
       display: flex;
       align-items: flex-end;
       justify-content: center;
@@ -540,7 +564,9 @@
 
     .portrait-img {
       max-width: 100%;
-      max-height: 318px;
+      max-height: 100%;
+      width: auto;
+      height: auto;
       object-fit: contain;
       object-position: bottom center;
       filter: drop-shadow(0 16px 24px rgba(55, 65, 120, 0.18));
@@ -569,7 +595,9 @@
     /* Graceful Fallback Gemini-chan Vector Portrait (never shows broken image) */
     .portrait-fallback {
       width: 232px;
+      max-width: 100%;
       height: 298px;
+      max-height: 100%;
       border-radius: 26px;
       background: linear-gradient(
         160deg,
@@ -704,8 +732,8 @@
     }
 
     .modal-card {
-      width: 480px;
-      max-height: 420px;
+      width: 500px;
+      max-height: 436px;
       overflow-y: auto;
       border-radius: 20px;
       padding: 16px 18px 14px;
@@ -930,6 +958,41 @@
       font-size: 11px;
       color: #94a3b8;
     }
+
+    /* Language Switcher Pill */
+    .lang-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 9999px;
+      background: rgba(118, 128, 160, 0.13);
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      flex-shrink: 0;
+    }
+
+    .lang-btn {
+      border: none;
+      background: transparent;
+      border-radius: 9999px;
+      padding: 3px 8px;
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #64748b;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .lang-btn:hover:not(.active) {
+      color: #1e293b;
+    }
+
+    .lang-btn.active {
+      background: rgba(255, 255, 255, 0.96);
+      color: #4f46e5;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+    }
   </style>
 </head>
 <body data-mode="official">
@@ -956,10 +1019,14 @@
             <h1 class="brand-title">
               Antigravity Switcher
             </h1>
-            <p class="brand-subtitle">
+            <p class="brand-subtitle" data-i18n="subtitle">
               米醋中转 &amp; Google 官方一键切换
             </p>
           </div>
+        </div>
+        <div id="langToggle" class="lang-toggle" role="group" aria-label="Language">
+          <button id="langBtnZh" type="button" class="lang-btn active" data-lang="zh-CN">中</button>
+          <button id="langBtnEn" type="button" class="lang-btn" data-lang="en">EN</button>
         </div>
       </div>
 
@@ -971,7 +1038,7 @@
         </div>
         <div id="busyBadge" class="busy-badge hidden">
           <span class="spinner"></span>
-          <span>正在切换...</span>
+          <span data-i18n="switching">正在切换...</span>
         </div>
       </div>
 
@@ -990,7 +1057,7 @@
               <circle cx="12" cy="12" r="9"></circle>
               <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"></path>
             </svg>
-            <span>Google 官方直连</span>
+            <span data-i18n="tabOfficial">Google 官方直连</span>
           </button>
           <button
             id="btnProxy"
@@ -1002,7 +1069,7 @@
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"></path>
             </svg>
-            <span>米醋 API 中转</span>
+            <span data-i18n="tabProxy">米醋 API 中转</span>
           </button>
         </div>
       </div>
@@ -1010,8 +1077,8 @@
       <!-- API Key Field -->
       <div class="field-group">
         <div class="field-label-row">
-          <label for="apiKeyInput">米醋 API Key</label>
-          <span class="field-meta">本地自动记忆</span>
+          <label for="apiKeyInput" data-i18n="apiKeyLabel">米醋 API Key</label>
+          <span class="field-meta" data-i18n="autoSaved">本地自动记忆</span>
         </div>
         <div class="field-input-wrap">
           <input
@@ -1019,6 +1086,7 @@
             type="password"
             class="apple-input"
             placeholder="输入你的米醋 API Key (sk-...)"
+            data-i18n-placeholder="apiKeyPlaceholder"
             autocomplete="off"
             spellcheck="false"
           />
@@ -1028,6 +1096,8 @@
             class="eye-btn"
             title="显示 / 隐藏 API Key"
             aria-label="显示或隐藏 API Key"
+            data-i18n-title="toggleKeyTitle"
+            data-i18n-aria="toggleKeyTitle"
           >
             <svg id="eyeIconOpen" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path>
@@ -1045,37 +1115,38 @@
       <!-- Default Model Dropdown -->
       <div class="field-group">
         <div class="field-label-row">
-          <label for="modelSelect">默认模型 (defaultModelId)</label>
+          <label for="modelSelect" data-i18n="modelLabel">默认模型 (defaultModelId)</label>
           <button
             id="manageModelsBtn"
             type="button"
             class="manage-models-btn"
             title="手填自定义模型并测连通加入总列表"
+            data-i18n-title="manageModelsTitle"
           >
             + 自定义模型
           </button>
         </div>
         <div class="field-input-wrap">
           <select id="modelSelect" class="apple-select">
-            <optgroup label="默认模型（可在 IDE / CLI 内切换思考强度）">
+            <optgroup id="optGroupBase" label="默认模型（可在 IDE / CLI 内切换思考强度）">
               <option value="gemini-4-neon">gemini-4-neon</option>
               <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
               <option value="gemini-4-carbon">gemini-4-carbon</option>
               <option value="gemini-helium">gemini-helium</option>
             </optgroup>
-            <optgroup label="Gemini 4 Neon · 指定默认强度">
+            <optgroup id="optGroupNeon" label="Gemini 4 Neon · 指定默认强度">
               <option value="gemini-4-neon-low">gemini-4-neon-low</option>
               <option value="gemini-4-neon-medium">gemini-4-neon-medium</option>
               <option value="gemini-4-neon-high">gemini-4-neon-high</option>
               <option value="gemini-4-neon-xhigh">gemini-4-neon-xhigh</option>
             </optgroup>
-            <optgroup label="Gemini 4 Hydrogen · 指定默认强度">
+            <optgroup id="optGroupHydrogen" label="Gemini 4 Hydrogen · 指定默认强度">
               <option value="gemini-4-hydrogen-low">gemini-4-hydrogen-low</option>
               <option value="gemini-4-hydrogen-medium">gemini-4-hydrogen-medium</option>
               <option value="gemini-4-hydrogen-high">gemini-4-hydrogen-high</option>
               <option value="gemini-4-hydrogen-xhigh">gemini-4-hydrogen-xhigh</option>
             </optgroup>
-            <optgroup label="Gemini 4 Carbon · 指定默认强度">
+            <optgroup id="optGroupCarbon" label="Gemini 4 Carbon · 指定默认强度">
               <option value="gemini-4-carbon-low">gemini-4-carbon-low</option>
               <option value="gemini-4-carbon-medium">gemini-4-carbon-medium</option>
               <option value="gemini-4-carbon-high">gemini-4-carbon-high</option>
@@ -1093,7 +1164,7 @@
         <span id="footerHint" class="footer-hint">
           目标：C:\ProgramData\Antigravity
         </span>
-        <button id="applyProxyBtn" type="button" class="apply-btn">
+        <button id="applyProxyBtn" type="button" class="apply-btn" data-i18n="applyBtn">
           更新并应用
         </button>
       </div>
@@ -1102,7 +1173,7 @@
     <!-- Right Character Stage (Gemini 娘) -->
     <aside class="character-stage">
       <div id="speechBubble" class="speech-bubble">
-        <span id="speechText">正在检测 Antigravity 当前通道状态...</span>
+        <span id="speechText" class="speech-text">正在检测 Antigravity 当前通道状态...</span>
       </div>
 
       <div class="portrait-wrap">
@@ -1229,12 +1300,12 @@
             <path d="M74 52 C75.2 60 79 63.8 87 65 C79 66.2 75.2 70 74 78 C72.8 70 69 66.2 61 65 C69 63.8 72.8 60 74 52 Z" fill="url(#starGrad)" stroke="#FFFFFF" stroke-width="1.6" />
           </svg>
           <div class="fallback-meta">
-            <div class="fallback-name">Gemini 娘</div>
+            <div class="fallback-name" data-i18n="characterName">Gemini 娘</div>
             <div id="fallbackPoseLabel" class="fallback-pose-label">
               星海领航员 · 待命中
             </div>
             <div class="fallback-hint">
-              可替换 <code id="fallbackPathHint" class="fallback-path-code">ui/assets/idle.png</code>
+              <span data-i18n="fallbackReplace">可替换</span> <code id="fallbackPathHint" class="fallback-path-code">ui/assets/idle.png</code>
             </div>
           </div>
         </div>
@@ -1247,30 +1318,31 @@
     <div class="modal-card">
       <div class="modal-head">
         <div>
-          <div id="modelModalTitle" class="modal-title">自定义模型管理</div>
-          <div class="modal-subtitle">支持一次填多个模型（换行或逗号分隔），测通后自动加入总列表并写入配置</div>
+          <div id="modelModalTitle" class="modal-title" data-i18n="modalTitle">自定义模型管理</div>
+          <div class="modal-subtitle" data-i18n="modalSubtitle">支持一次填多个模型（换行或逗号分隔），测通后自动加入总列表并写入配置</div>
         </div>
-        <button id="closeModelModalBtn" type="button" class="modal-close-btn" aria-label="关闭">&times;</button>
+        <button id="closeModelModalBtn" type="button" class="modal-close-btn" aria-label="关闭" data-i18n-aria="closeLabel">&times;</button>
       </div>
 
       <textarea
         id="customModelsInput"
         class="apple-textarea"
         placeholder="输入一个或多个模型 ID，例如：&#10;gemini-helium-low, gemini-helium-high&#10;gemini-4-lithium"
+        data-i18n-placeholder="customModelsPlaceholder"
         spellcheck="false"
       ></textarea>
 
       <div class="modal-options-row">
         <label class="checkbox-label">
           <input id="expandEffortsCheck" type="checkbox" />
-          <span>自动展开思考强度 (-low / -medium / -high / -xhigh)</span>
+          <span data-i18n="expandEfforts">自动展开思考强度 (-low / -medium / -high / -xhigh)</span>
         </label>
       </div>
 
       <div class="modal-actions">
-        <button id="verifyAddModelsBtn" type="button" class="apply-btn">测试连通并加入</button>
-        <button id="syncRemoteModelsBtn" type="button" class="secondary-btn">从网关同步</button>
-        <button id="forceAddModelsBtn" type="button" class="warn-btn hidden">仍加入总列表</button>
+        <button id="verifyAddModelsBtn" type="button" class="apply-btn" data-i18n="verifyAddBtn">测试连通并加入</button>
+        <button id="syncRemoteModelsBtn" type="button" class="secondary-btn" data-i18n="syncRemoteBtn">从网关同步</button>
+        <button id="forceAddModelsBtn" type="button" class="warn-btn hidden" data-i18n="forceAddBtn">仍加入总列表</button>
       </div>
 
       <div id="modalResultBox" class="modal-result hidden">
@@ -1306,7 +1378,189 @@
         "gemini-4-carbon-high",
       ];
 
+      const I18N = {
+        "zh-CN": {
+          subtitle: "米醋中转 & Google 官方一键切换",
+          switching: "正在切换...",
+          tabOfficial: "Google 官方直连",
+          tabProxy: "米醋 API 中转",
+          apiKeyLabel: "米醋 API Key",
+          autoSaved: "本地自动记忆",
+          apiKeyPlaceholder: "输入你的米醋 API Key (sk-...)",
+          toggleKeyTitle: "显示 / 隐藏 API Key",
+          modelLabel: "默认模型 (defaultModelId)",
+          manageModelsTitle: "手填自定义模型并测连通加入总列表",
+          manageModelsEmpty: "+ 自定义模型",
+          manageModelsCount: "+ 自定义 ({count})",
+          optGroupBase: "默认模型（可在 IDE / CLI 内切换思考强度）",
+          optGroupNeon: "Gemini 4 Neon · 指定默认强度",
+          optGroupHydrogen: "Gemini 4 Hydrogen · 指定默认强度",
+          optGroupCarbon: "Gemini 4 Carbon · 指定默认强度",
+          optGroupCustom: "自定义模型（已加入总列表）",
+          applyBtn: "更新并应用",
+          characterName: "Gemini 娘",
+          fallbackReplace: "可替换",
+          closeLabel: "关闭",
+          modalTitle: "自定义模型管理",
+          modalSubtitle: "支持一次填多个模型（换行或逗号分隔），测通后自动加入总列表并写入配置",
+          customModelsPlaceholder: "输入一个或多个模型 ID，例如：\ngemini-helium-low, gemini-helium-high\ngemini-4-lithium",
+          expandEfforts: "自动展开思考强度 (-low / -medium / -high / -xhigh)",
+          verifyAddBtn: "测试连通并加入",
+          syncRemoteBtn: "从网关同步",
+          forceAddBtn: "仍加入总列表",
+          customListTitle: "已添加的自定义模型 ({count})",
+          emptyChips: "暂无自定义模型，在上方添加后会自动持久化保存。",
+          removeChipTitle: "移除 {model}",
+          statusProxy: "当前：米醋中转 (vip_3_anti)",
+          statusOfficial: "当前：Google 官方直连",
+          footerProxySaved: "网关：micuapi.ai · 已记住客户端路径",
+          footerOfficialSaved: "直连模式 · 已记住客户端路径",
+          footerProxyDefault: "网关：https://www.micuapi.ai (genai)",
+          footerOfficialDefault: "直连模式：无覆盖配置文件",
+          footerWaitLocate: "等待手动打开客户端以记录路径...",
+          poseIdle: "星海领航员 · 待命中",
+          poseProxy: "米醋 VIP 加速模式",
+          poseOfficial: "Google 官方直连模式",
+          poseError: "哎呀 · 需要检查配置",
+          noBackend: "未连接到 Python 后端，请通过 main.py 启动程序。",
+          enterOneModel: "请先输入至少一个模型名称（可用换行或逗号分隔多个）。",
+          addingCustom: "正在将自定义模型加入总列表...",
+          probingModels: "正在连接米醋网关检测模型可用性...",
+          probeFailed: "模型检测失败，请重试。",
+          addedBubble: "已新增 {count} 个模型到总列表（{preview}），点「更新并应用」即可同步给 Antigravity~",
+          listJoiner: "、",
+          listMoreSuffix: " 等",
+          unreachableSummary: "{prefix} 未连通：{failed}（若确认模型广场已上线，可点「仍加入总列表」）。",
+          doneGeneric: "已完成处理。",
+          probeException: "检测异常：{err}",
+          syncingRemote: "正在从米醋网关拉取可用模型目录...",
+          syncFailed: "拉取远端模型失败。",
+          syncedBubble: "从米醋网关同步了 {count} 个新模型到总列表！",
+          syncDone: "同步完成。",
+          syncException: "同步异常：{err}",
+          removedModel: "已从总列表移除：{model}",
+          removeFailed: "移除失败：{err}",
+          tabSwitchOther: "已切到「{label}」页面（密钥已保存，不会重启客户端），点击右下角「更新并应用」即可切换喵~",
+          tabSwitchSame: "当前正处于「{label}」模式，点「更新并应用」可检查或拉起客户端喵~",
+          capturedClient: "抓到啦！已记住 Antigravity 安装位置，以后未运行时切换模式也能自动打开~",
+          missingKeyBubble: "喂！还没填写米醋 API Key 呢，快填上再开启 VIP 通道吧~",
+          checkingProxy: "正在检查当前状态并同步米醋中转配置...",
+          switchProxyFailed: "切换米醋模式失败，请检查权限后重试。",
+          alreadyProxyFallback: "不好意思，现在已经是米醋中转模式且客户端已经打开了喵~ 不用重启哦！",
+          proxyRestarted: "米醋 VIP 通道已接管！1.4 折算力随便造，Antigravity 正在重启~",
+          proxyLaunched: "米醋 VIP 通道已接管！检测到客户端未运行，已为你自动打开 Antigravity~",
+          proxyManualLocate: "米醋配置已生效！没搜到客户端安装地址，请手动打开一次 Antigravity，我会自动记住它~",
+          proxyAppliedOther: "米醋 VIP 通道已接管！1.4 折算力随便造~（{msg}）",
+          configApplied: "配置已生效",
+          checkingOfficial: "正在检查当前通道和 Antigravity 运行状态...",
+          switchOfficialFailed: "切回官方模式失败，请检查管理员权限。",
+          alreadyOfficialFallback: "不好意思，现在已经是 Google 官方直连模式且客户端已经打开了喵~ 不用重启哦！",
+          officialRestarted: "已切回 Google 官方直连，配置文件清理完毕！Antigravity 正在重启。",
+          officialLaunchedAlready: "当前已是 Google 官方直连，检测到客户端未打开，已为你启动 Antigravity 喵~",
+          officialLaunchedSwitched: "已切回 Google 官方直连，已为你自动打开 Antigravity！",
+          officialManualLocate: "官方直连已就绪！没搜到客户端安装地址，请手动打开一次 Antigravity，我会自动记住它~",
+          officialAppliedOther: "已切回 Google 官方直连，配置文件清理完毕！（{msg}）",
+          unexpectedError: "发生异常：{err}",
+          previewMode: "预览模式：请通过 python main.py 运行桌面客户端。",
+          statusReadFailed: "状态读取失败，请确认配置文件权限。",
+          welcomeProxy: "欢迎回来！当前正通过米醋 VIP 通道高速连接，随时可以切换哦~",
+          welcomeOfficial: "嗨~ 当前为 Google 官方直连模式，填入 Key 即可一键切到米醋中转！",
+          initException: "初始化异常：{err}",
+          langSwitched: "界面语言已切换为简体中文~",
+        },
+        en: {
+          subtitle: "Micu Proxy & Google Official One-Click Switch",
+          switching: "Switching...",
+          tabOfficial: "Google Official",
+          tabProxy: "Micu API Proxy",
+          apiKeyLabel: "Micu API Key",
+          autoSaved: "Auto-saved locally",
+          apiKeyPlaceholder: "Enter your Micu API Key (sk-...)",
+          toggleKeyTitle: "Show / Hide API Key",
+          modelLabel: "Default Model (defaultModelId)",
+          manageModelsTitle: "Add custom model IDs and verify connectivity",
+          manageModelsEmpty: "+ Custom Models",
+          manageModelsCount: "+ Custom ({count})",
+          optGroupBase: "Base Models (adjustable thinking effort in IDE / CLI)",
+          optGroupNeon: "Gemini 4 Neon · Fixed Effort",
+          optGroupHydrogen: "Gemini 4 Hydrogen · Fixed Effort",
+          optGroupCarbon: "Gemini 4 Carbon · Fixed Effort",
+          optGroupCustom: "Custom Models (Added to List)",
+          applyBtn: "Update & Apply",
+          characterName: "Gemini-chan",
+          fallbackReplace: "Replaceable:",
+          closeLabel: "Close",
+          modalTitle: "Custom Model Manager",
+          modalSubtitle: "Enter one or more model IDs (new lines or commas). Reachable models auto-join the list.",
+          customModelsPlaceholder: "Enter one or more model IDs, e.g.:\ngemini-helium-low, gemini-helium-high\ngemini-4-lithium",
+          expandEfforts: "Auto-expand thinking efforts (-low / -medium / -high / -xhigh)",
+          verifyAddBtn: "Test & Add",
+          syncRemoteBtn: "Sync from Gateway",
+          forceAddBtn: "Add Anyway",
+          customListTitle: "Added Custom Models ({count})",
+          emptyChips: "No custom models yet. Added models are saved automatically.",
+          removeChipTitle: "Remove {model}",
+          statusProxy: "Current: Micu Proxy (vip_3_anti)",
+          statusOfficial: "Current: Google Official",
+          footerProxySaved: "Gateway: micuapi.ai · Client path saved",
+          footerOfficialSaved: "Official Mode · Client path saved",
+          footerProxyDefault: "Gateway: https://www.micuapi.ai (genai)",
+          footerOfficialDefault: "Official Mode: No override config",
+          footerWaitLocate: "Waiting for manual Antigravity launch to save path...",
+          poseIdle: "Starlight Navigator · Ready",
+          poseProxy: "Micu VIP Proxy Mode",
+          poseOfficial: "Google Official Direct Mode",
+          poseError: "Oops · Check Settings",
+          noBackend: "Not connected to Python backend. Please launch via main.py.",
+          enterOneModel: "Please enter at least one model ID (separate with new lines or commas).",
+          addingCustom: "Adding custom models to the list...",
+          probingModels: "Probing model availability on Micu gateway...",
+          probeFailed: "Model check failed. Please try again.",
+          addedBubble: "Added {count} model(s) to the list ({preview}). Click \"Update & Apply\" to sync to Antigravity~",
+          listJoiner: ", ",
+          listMoreSuffix: " etc.",
+          unreachableSummary: "{prefix} Unreachable: {failed} (if confirmed in Model Square, click \"Add Anyway\").",
+          doneGeneric: "Completed.",
+          probeException: "Check error: {err}",
+          syncingRemote: "Fetching available models from Micu gateway...",
+          syncFailed: "Failed to sync remote models.",
+          syncedBubble: "Synced {count} new model(s) from Micu gateway!",
+          syncDone: "Sync complete.",
+          syncException: "Sync error: {err}",
+          removedModel: "Removed from list: {model}",
+          removeFailed: "Failed to remove: {err}",
+          tabSwitchOther: "Viewing \"{label}\" (key saved, client won't restart). Click \"Update & Apply\" to switch~",
+          tabSwitchSame: "Already in \"{label}\" mode. Click \"Update & Apply\" to check or launch Antigravity~",
+          capturedClient: "Got it! Antigravity path saved — future switches can auto-launch it even when closed~",
+          missingKeyBubble: "Hey! Please enter your Micu API Key before enabling proxy mode~",
+          checkingProxy: "Checking current state and syncing Micu proxy config...",
+          switchProxyFailed: "Failed to switch to Micu proxy mode. Check permissions and retry.",
+          alreadyProxyFallback: "Already in Micu Proxy mode with Antigravity running — no restart needed~",
+          proxyRestarted: "Micu VIP Proxy is live! Antigravity is restarting~",
+          proxyLaunched: "Micu VIP Proxy is live! Antigravity was closed and has been launched for you~",
+          proxyManualLocate: "Micu config saved! Couldn't locate Antigravity — open it once manually and I'll remember it~",
+          proxyAppliedOther: "Micu VIP Proxy is live! ({msg})",
+          configApplied: "Config applied",
+          checkingOfficial: "Checking current mode and Antigravity status...",
+          switchOfficialFailed: "Failed to switch back to Official mode. Check admin permissions.",
+          alreadyOfficialFallback: "Already in Google Official mode with Antigravity running — no restart needed~",
+          officialRestarted: "Switched back to Google Official and cleaned config! Antigravity is restarting.",
+          officialLaunchedAlready: "Already in Google Official mode. Antigravity was closed and has been launched~",
+          officialLaunchedSwitched: "Switched back to Google Official and launched Antigravity for you!",
+          officialManualLocate: "Official mode is ready! Couldn't locate Antigravity — open it once manually and I'll remember it~",
+          officialAppliedOther: "Switched back to Google Official and cleaned config! ({msg})",
+          unexpectedError: "Error: {err}",
+          previewMode: "Preview mode: run python main.py to launch the desktop app.",
+          statusReadFailed: "Failed to read status. Please check config permissions.",
+          welcomeProxy: "Welcome back! Connected via Micu VIP Proxy — switch anytime~",
+          welcomeOfficial: "Hi~ Currently in Google Official mode. Enter a key to switch to Micu Proxy!",
+          initException: "Init error: {err}",
+          langSwitched: "Language switched to English~",
+        },
+      };
+
       const state = {
+        lang: "zh-CN",
         activeMode: "official",
         selectedTab: "official",
         savedApiKey: "",
@@ -1330,6 +1584,8 @@
 
       const el = {
         body: document.body,
+        langBtnZh: document.getElementById("langBtnZh"),
+        langBtnEn: document.getElementById("langBtnEn"),
         statusPill: document.getElementById("statusPill"),
         statusText: document.getElementById("statusText"),
         busyBadge: document.getElementById("busyBadge"),
@@ -1341,6 +1597,10 @@
         eyeIconOpen: document.getElementById("eyeIconOpen"),
         eyeIconClosed: document.getElementById("eyeIconClosed"),
         modelSelect: document.getElementById("modelSelect"),
+        optGroupBase: document.getElementById("optGroupBase"),
+        optGroupNeon: document.getElementById("optGroupNeon"),
+        optGroupHydrogen: document.getElementById("optGroupHydrogen"),
+        optGroupCarbon: document.getElementById("optGroupCarbon"),
         customModelOptGroup: document.getElementById("customModelOptGroup"),
         manageModelsBtn: document.getElementById("manageModelsBtn"),
         modelModal: document.getElementById("modelModal"),
@@ -1364,12 +1624,94 @@
         fallbackPathHint: document.getElementById("fallbackPathHint"),
       };
 
-      const POSE_LABELS = {
-        idle: "星海领航员 · 待命中",
-        proxy_mode: "米醋 VIP 加速模式",
-        official_mode: "Google 官方直连模式",
-        error: "哎呀 · 需要检查配置",
-      };
+      function normalizeLang(lang) {
+        const raw = String(lang || "").trim().toLowerCase();
+        if (raw.startsWith("en")) return "en";
+        if (raw.startsWith("zh")) return "zh-CN";
+        return "";
+      }
+
+      function detectInitialLang(savedLang) {
+        const fromSaved = normalizeLang(savedLang);
+        if (fromSaved) return fromSaved;
+        try {
+          const fromStorage = normalizeLang(localStorage.getItem("ag_switcher_lang"));
+          if (fromStorage) return fromStorage;
+        } catch (_) {}
+        return normalizeLang(navigator.language) || "zh-CN";
+      }
+
+      function t(key, vars) {
+        const dict = I18N[state.lang] || I18N["zh-CN"];
+        let text = dict[key] !== undefined ? dict[key] : (I18N["zh-CN"][key] || key);
+        if (vars) {
+          Object.keys(vars).forEach((k) => {
+            text = text.replaceAll(`{${k}}`, String(vars[k]));
+          });
+        }
+        return text;
+      }
+
+      function getPoseLabel(pose) {
+        const keyMap = {
+          idle: "poseIdle",
+          proxy_mode: "poseProxy",
+          official_mode: "poseOfficial",
+          error: "poseError",
+        };
+        return t(keyMap[pose] || "poseIdle");
+      }
+
+      async function applyLanguage(lang, persist, announce) {
+        const normalized = normalizeLang(lang) || "zh-CN";
+        state.lang = normalized;
+        document.documentElement.lang = normalized;
+
+        el.langBtnZh.classList.toggle("active", normalized === "zh-CN");
+        el.langBtnEn.classList.toggle("active", normalized === "en");
+
+        document.querySelectorAll("[data-i18n]").forEach((node) => {
+          node.textContent = t(node.getAttribute("data-i18n"));
+        });
+        document.querySelectorAll("[data-i18n-placeholder]").forEach((node) => {
+          node.setAttribute("placeholder", t(node.getAttribute("data-i18n-placeholder")));
+        });
+        document.querySelectorAll("[data-i18n-title]").forEach((node) => {
+          node.setAttribute("title", t(node.getAttribute("data-i18n-title")));
+        });
+        document.querySelectorAll("[data-i18n-aria]").forEach((node) => {
+          node.setAttribute("aria-label", t(node.getAttribute("data-i18n-aria")));
+        });
+
+        el.optGroupBase.label = t("optGroupBase");
+        el.optGroupNeon.label = t("optGroupNeon");
+        el.optGroupHydrogen.label = t("optGroupHydrogen");
+        el.optGroupCarbon.label = t("optGroupCarbon");
+        el.customModelOptGroup.label = t("optGroupCustom");
+
+        renderCustomModelsUI();
+        setActiveModeVisuals(state.activeMode);
+        if (!el.characterFallback.classList.contains("hidden")) {
+          const curPose = el.characterFallback.getAttribute("data-pose") || state.currentPose;
+          el.fallbackPoseLabel.textContent = getPoseLabel(curPose);
+        }
+
+        try {
+          localStorage.setItem("ag_switcher_lang", normalized);
+        } catch (_) {}
+
+        if (persist) {
+          const api = getApi();
+          if (api && typeof api.set_language === "function") {
+            try {
+              await api.set_language(normalized);
+            } catch (_) {}
+          }
+        }
+        if (announce) {
+          showBubble(t("langSwitched"), state.activeMode);
+        }
+      }
 
       function getApi() {
         return window.pywebview && window.pywebview.api ? window.pywebview.api : null;
@@ -1381,7 +1723,9 @@
 
       function renderCustomModelsUI() {
         const list = state.customModels || [];
-        el.manageModelsBtn.textContent = list.length > 0 ? `+ 自定义 (${list.length})` : "+ 自定义模型";
+        el.manageModelsBtn.textContent = list.length > 0
+          ? t("manageModelsCount", { count: list.length })
+          : t("manageModelsEmpty");
 
         // Sync <optgroup> in main dropdown
         el.customModelOptGroup.innerHTML = "";
@@ -1398,12 +1742,12 @@
         }
 
         // Sync chip list inside modal
-        el.customListTitle.textContent = `已添加的自定义模型 (${list.length})`;
+        el.customListTitle.textContent = t("customListTitle", { count: list.length });
         el.customChipsWrap.innerHTML = "";
         if (list.length === 0) {
           const empty = document.createElement("span");
           empty.className = "empty-chips";
-          empty.textContent = "暂无自定义模型，在上方添加后会自动持久化保存。";
+          empty.textContent = t("emptyChips");
           el.customChipsWrap.appendChild(empty);
           return;
         }
@@ -1415,7 +1759,7 @@
           const delBtn = document.createElement("button");
           delBtn.type = "button";
           delBtn.className = "chip-del";
-          delBtn.title = `移除 ${modelId}`;
+          delBtn.title = t("removeChipTitle", { model: modelId });
           delBtn.textContent = "×";
           delBtn.addEventListener("click", () => handleRemoveCustomModel(modelId));
           chip.appendChild(nameSpan);
@@ -1481,14 +1825,14 @@
       async function handleVerifyAndAddModels(forceAdd) {
         const api = getApi();
         if (!api || typeof api.verify_and_add_models !== "function") {
-          showModalResult("未连接到 Python 后端，请通过 main.py 启动程序。", "error", false);
+          showModalResult(t("noBackend"), "error", false);
           return;
         }
         const raw = forceAdd
           ? (state.pendingForceRaw || el.customModelsInput.value)
           : el.customModelsInput.value;
         if (!raw.trim()) {
-          showModalResult("请先输入至少一个模型名称（可用换行或逗号分隔多个）。", "error", false);
+          showModalResult(t("enterOneModel"), "error", false);
           el.customModelsInput.focus();
           return;
         }
@@ -1498,7 +1842,7 @@
 
         setModalBusy(true);
         showModalResult(
-          forceAdd ? "正在将自定义模型加入总列表..." : "正在连接米醋网关检测模型可用性...",
+          forceAdd ? t("addingCustom") : t("probingModels"),
           "neutral",
           false
         );
@@ -1510,7 +1854,7 @@
             if (canForce) {
               state.pendingForceRaw = res.pending_models.join("\n");
             }
-            showModalResult((res && res.error) || "模型检测失败，请重试。", "error", canForce);
+            showModalResult((res && res.error) || t("probeFailed"), "error", canForce);
             return;
           }
 
@@ -1523,10 +1867,10 @@
             saveDraftQuietly();
             el.customModelsInput.value = "";
             state.pendingForceRaw = "";
-            showBubble(
-              `已新增 ${res.added.length} 个模型到总列表（${res.added.slice(0, 3).join("、")}${res.added.length > 3 ? " 等" : ""}），点「更新并应用」即可同步给 Antigravity~`,
-              "proxy"
-            );
+            const preview =
+              res.added.slice(0, 3).join(t("listJoiner")) +
+              (res.added.length > 3 ? t("listMoreSuffix") : "");
+            showBubble(t("addedBubble", { count: res.added.length, preview }), "proxy");
           }
 
           if (res.blocked_by_policy) {
@@ -1539,15 +1883,22 @@
           if (hasUnreachable) {
             const failedNames = res.unreachable.map((item) => item.model).join(", ");
             state.pendingForceRaw = res.unreachable.map((item) => item.model).join("\n");
-            const summary = `${res.message || ""} 未连通：${failedNames}（若确认模型广场已上线，可点「仍加入总列表」）。`;
-            showModalResult(summary.trim(), res.added && res.added.length ? "warn" : "error", true);
+            const summary = t("unreachableSummary", {
+              prefix: res.message || "",
+              failed: failedNames,
+            }).trim();
+            showModalResult(summary, res.added && res.added.length ? "warn" : "error", true);
             return;
           }
 
           state.pendingForceRaw = "";
-          showModalResult(res.message || "已完成处理。", "ok", false);
+          showModalResult(res.message || t("doneGeneric"), "ok", false);
         } catch (err) {
-          showModalResult(`检测异常：${err && err.message ? err.message : String(err)}`, "error", false);
+          showModalResult(
+            t("probeException", { err: err && err.message ? err.message : String(err) }),
+            "error",
+            false
+          );
         } finally {
           setModalBusy(false);
         }
@@ -1556,17 +1907,17 @@
       async function handleSyncRemoteModels() {
         const api = getApi();
         if (!api || typeof api.sync_remote_models !== "function") {
-          showModalResult("未连接到 Python 后端，请通过 main.py 启动程序。", "error", false);
+          showModalResult(t("noBackend"), "error", false);
           return;
         }
         const apiKey = el.apiKeyInput.value.trim();
         setModalBusy(true);
-        showModalResult("正在从米醋网关拉取可用模型目录...", "neutral", false);
+        showModalResult(t("syncingRemote"), "neutral", false);
         try {
           const res = await api.sync_remote_models(apiKey);
           if (!res || !res.ok) {
             showModalResult(
-              (res && res.error) || "拉取远端模型失败。",
+              (res && res.error) || t("syncFailed"),
               res && res.blocked_by_policy ? "warn" : "error",
               false
             );
@@ -1576,11 +1927,15 @@
           renderCustomModelsUI();
           if (res.added && res.added.length > 0) {
             ensureModelOption(el.modelSelect.value);
-            showBubble(`从米醋网关同步了 ${res.added.length} 个新模型到总列表！`, "proxy");
+            showBubble(t("syncedBubble", { count: res.added.length }), "proxy");
           }
-          showModalResult(res.message || "同步完成。", "ok", false);
+          showModalResult(res.message || t("syncDone"), "ok", false);
         } catch (err) {
-          showModalResult(`同步异常：${err && err.message ? err.message : String(err)}`, "error", false);
+          showModalResult(
+            t("syncException", { err: err && err.message ? err.message : String(err) }),
+            "error",
+            false
+          );
         } finally {
           setModalBusy(false);
         }
@@ -1597,10 +1952,14 @@
             renderCustomModelsUI();
             state.savedModel = res.default_model || "gemini-4-neon";
             ensureModelOption(state.savedModel);
-            showModalResult(`已从总列表移除：${modelId}`, "ok", false);
+            showModalResult(t("removedModel", { model: modelId }), "ok", false);
           }
         } catch (err) {
-          showModalResult(`移除失败：${err && err.message ? err.message : String(err)}`, "error", false);
+          showModalResult(
+            t("removeFailed", { err: err && err.message ? err.message : String(err) }),
+            "error",
+            false
+          );
         } finally {
           setModalBusy(false);
         }
@@ -1623,13 +1982,11 @@
         const isProxy = mode === "proxy";
         el.statusPill.classList.toggle("is-proxy", isProxy);
         el.statusPill.classList.toggle("is-official", !isProxy);
-        el.statusText.textContent = isProxy
-          ? "当前：米醋中转 (vip_3_anti)"
-          : "当前：Google 官方直连";
+        el.statusText.textContent = isProxy ? t("statusProxy") : t("statusOfficial");
 
         el.footerHint.textContent = state.exePath
-          ? (isProxy ? "网关：micuapi.ai · 已记住客户端路径" : "直连模式 · 已记住客户端路径")
-          : (isProxy ? "网关：https://www.micuapi.ai (genai)" : "直连模式：无覆盖配置文件");
+          ? (isProxy ? t("footerProxySaved") : t("footerOfficialSaved"))
+          : (isProxy ? t("footerProxyDefault") : t("footerOfficialDefault"));
 
         updateApplyButtonState();
       }
@@ -1653,17 +2010,11 @@
         setSelectedTabVisuals(tab);
         saveDraftQuietly();
 
-        const targetLabel = tab === "proxy" ? "米醋 API 中转" : "Google 官方直连";
+        const targetLabel = tab === "proxy" ? t("tabProxy") : t("tabOfficial");
         if (tab !== state.activeMode) {
-          showBubble(
-            `已切到「${targetLabel}」页面（密钥已保存，不会重启客户端），点击右下角「更新并应用」即可切换喵~`,
-            tab
-          );
+          showBubble(t("tabSwitchOther", { label: targetLabel }), tab);
         } else {
-          showBubble(
-            `当前正处于「${targetLabel}」模式，点「更新并应用」可检查或拉起客户端喵~`,
-            tab
-          );
+          showBubble(t("tabSwitchSame", { label: targetLabel }), tab);
         }
       }
 
@@ -1695,7 +2046,7 @@
               if (announceCapture) {
                 setCharacterPose(state.activeMode === "proxy" ? "proxy_mode" : "official_mode");
                 showBubble(
-                  "抓到啦！已记住 Antigravity 安装位置，以后未运行时切换模式也能自动打开~",
+                  t("capturedClient"),
                   state.activeMode === "proxy" ? "proxy" : "official"
                 );
               }
@@ -1722,7 +2073,7 @@
             setCharacterPose("error");
           } else if (el.characterImg.classList.contains("hidden")) {
             el.characterFallback.setAttribute("data-pose", "error");
-            el.fallbackPoseLabel.textContent = POSE_LABELS.error;
+            el.fallbackPoseLabel.textContent = getPoseLabel("error");
           }
         } else {
           el.speechBubble.classList.add("pop");
@@ -1733,7 +2084,7 @@
         el.characterImg.classList.add("hidden");
         el.characterFallback.classList.remove("hidden");
         el.characterFallback.setAttribute("data-pose", pose);
-        el.fallbackPoseLabel.textContent = POSE_LABELS[pose] || POSE_LABELS.idle;
+        el.fallbackPoseLabel.textContent = getPoseLabel(pose);
         const filePose = pose === "error" ? state.currentPose : pose;
         el.fallbackPathHint.textContent = `ui/assets/${filePose}.png`;
       }
@@ -1789,24 +2140,24 @@
         const model = el.modelSelect.value;
 
         if (!apiKey) {
-          showBubble("喂！还没填写米醋 API Key 呢，快填上再开启 VIP 通道吧~", "error");
+          showBubble(t("missingKeyBubble"), "error");
           el.apiKeyInput.focus();
           return;
         }
 
         const api = getApi();
         if (!api) {
-          showBubble("未连接到 Python 后端，请通过 main.py 启动程序。", "error");
+          showBubble(t("noBackend"), "error");
           return;
         }
 
         setBusy(true);
-        showBubble("正在检查当前状态并同步米醋中转配置...", "proxy");
+        showBubble(t("checkingProxy"), "proxy");
 
         try {
           const res = await api.switch_to_proxy(apiKey, model);
           if (!res || !res.ok) {
-            showBubble((res && res.error) || "切换米醋模式失败，请检查权限后重试。", "error");
+            showBubble((res && res.error) || t("switchProxyFailed"), "error");
             return;
           }
 
@@ -1819,35 +2170,29 @@
           if (res.already_active && res.client_running) {
             stopClientWatcher();
             setCharacterPose("idle");
-            showBubble(
-              res.message || "不好意思，现在已经是米醋中转模式且客户端已经打开了喵~ 不用重启哦！",
-              "proxy"
-            );
+            showBubble(res.message || t("alreadyProxyFallback"), "proxy");
           } else if (res.client_running && res.restarted) {
             stopClientWatcher();
             setCharacterPose("proxy_mode");
-            showBubble("米醋 VIP 通道已接管！1.4 折算力随便造，Antigravity 正在重启~", "proxy");
+            showBubble(t("proxyRestarted"), "proxy");
           } else if (res.launched) {
             stopClientWatcher();
             setCharacterPose("proxy_mode");
-            showBubble("米醋 VIP 通道已接管！检测到客户端未运行，已为你自动打开 Antigravity~", "proxy");
+            showBubble(t("proxyLaunched"), "proxy");
           } else if (res.need_manual_locate) {
             setCharacterPose("proxy_mode");
-            showBubble(
-              "米醋配置已生效！没搜到客户端安装地址，请手动打开一次 Antigravity，我会自动记住它~",
-              "proxy"
-            );
-            el.footerHint.textContent = "等待手动打开客户端以记录路径...";
+            showBubble(t("proxyManualLocate"), "proxy");
+            el.footerHint.textContent = t("footerWaitLocate");
             startClientWatcher(true);
           } else {
             setCharacterPose("proxy_mode");
-            showBubble(
-              `米醋 VIP 通道已接管！1.4 折算力随便造~（${res.message || "配置已生效"}）`,
-              "proxy"
-            );
+            showBubble(t("proxyAppliedOther", { msg: res.message || t("configApplied") }), "proxy");
           }
         } catch (err) {
-          showBubble(`发生异常：${err && err.message ? err.message : String(err)}`, "error");
+          showBubble(
+            t("unexpectedError", { err: err && err.message ? err.message : String(err) }),
+            "error"
+          );
         } finally {
           setBusy(false);
         }
@@ -1856,18 +2201,18 @@
       async function applyOfficialMode() {
         const api = getApi();
         if (!api) {
-          showBubble("未连接到 Python 后端，请通过 main.py 启动程序。", "error");
+          showBubble(t("noBackend"), "error");
           return;
         }
 
         await saveDraftQuietly();
         setBusy(true);
-        showBubble("正在检查当前通道和 Antigravity 运行状态...", "official");
+        showBubble(t("checkingOfficial"), "official");
 
         try {
           const res = await api.switch_to_official();
           if (!res || !res.ok) {
-            showBubble((res && res.error) || "切回官方模式失败，请检查管理员权限。", "error");
+            showBubble((res && res.error) || t("switchOfficialFailed"), "error");
             return;
           }
 
@@ -1878,40 +2223,32 @@
           if (res.already_active && res.client_running) {
             stopClientWatcher();
             setCharacterPose("idle");
-            showBubble(
-              res.message || "不好意思，现在已经是 Google 官方直连模式且客户端已经打开了喵~ 不用重启哦！",
-              "official"
-            );
+            showBubble(res.message || t("alreadyOfficialFallback"), "official");
           } else if (res.client_running && res.restarted) {
             stopClientWatcher();
             setCharacterPose("official_mode");
-            showBubble("已切回 Google 官方直连，配置文件清理完毕！Antigravity 正在重启。", "official");
+            showBubble(t("officialRestarted"), "official");
           } else if (res.launched) {
             stopClientWatcher();
             setCharacterPose("official_mode");
             showBubble(
-              res.already_active
-                ? "当前已是 Google 官方直连，检测到客户端未打开，已为你启动 Antigravity 喵~"
-                : "已切回 Google 官方直连，已为你自动打开 Antigravity！",
+              res.already_active ? t("officialLaunchedAlready") : t("officialLaunchedSwitched"),
               "official"
             );
           } else if (res.need_manual_locate) {
             setCharacterPose("official_mode");
-            showBubble(
-              "官方直连已就绪！没搜到客户端安装地址，请手动打开一次 Antigravity，我会自动记住它~",
-              "official"
-            );
-            el.footerHint.textContent = "等待手动打开客户端以记录路径...";
+            showBubble(t("officialManualLocate"), "official");
+            el.footerHint.textContent = t("footerWaitLocate");
             startClientWatcher(true);
           } else {
             setCharacterPose("official_mode");
-            showBubble(
-              `已切回 Google 官方直连，配置文件清理完毕！（${res.message || "配置已生效"}）`,
-              "official"
-            );
+            showBubble(t("officialAppliedOther", { msg: res.message || t("configApplied") }), "official");
           }
         } catch (err) {
-          showBubble(`发生异常：${err && err.message ? err.message : String(err)}`, "error");
+          showBubble(
+            t("unexpectedError", { err: err && err.message ? err.message : String(err) }),
+            "error"
+          );
         } finally {
           setBusy(false);
         }
@@ -1930,8 +2267,9 @@
         if (state.initialized) return;
         const api = getApi();
         if (!api) {
+          await applyLanguage(detectInitialLang(""), false, false);
           setCharacterPose("idle");
-          showBubble("预览模式：请通过 python main.py 运行桌面客户端。", "neutral");
+          showBubble(t("previewMode"), "neutral");
           return;
         }
 
@@ -1939,19 +2277,23 @@
           const res = await api.get_status();
           state.initialized = true;
           if (!res || !res.ok) {
+            await applyLanguage(detectInitialLang(""), false, false);
             setCharacterPose("idle");
-            showBubble("状态读取失败，请确认配置文件权限。", "error");
+            showBubble(t("statusReadFailed"), "error");
             return;
           }
 
           state.assets = res.assets || state.assets;
           state.savedApiKey = res.api_key || "";
           state.customModels = Array.isArray(res.custom_models) ? res.custom_models : [];
-          renderCustomModelsUI();
+          state.exePath = res.antigravity_exe_path || "";
+
+          const initialLang = detectInitialLang(res.language);
+          await applyLanguage(initialLang, !res.language, false);
+
           state.savedModel = getAllModels().includes(res.default_model)
             ? res.default_model
             : "gemini-4-neon";
-          state.exePath = res.antigravity_exe_path || "";
 
           el.apiKeyInput.value = state.savedApiKey;
           ensureModelOption(state.savedModel);
@@ -1966,22 +2308,28 @@
 
           if (initialMode === "proxy") {
             setCharacterPose("proxy_mode");
-            showBubble("欢迎回来！当前正通过米醋 VIP 通道高速连接，随时可以切换哦~", "proxy");
+            showBubble(t("welcomeProxy"), "proxy");
           } else {
             setCharacterPose("idle");
-            showBubble("嗨~ 当前为 Google 官方直连模式，填入 Key 即可一键切到米醋中转！", "official");
+            showBubble(t("welcomeOfficial"), "official");
           }
         } catch (err) {
           state.initialized = true;
+          await applyLanguage(detectInitialLang(""), false, false);
           setCharacterPose("idle");
-          showBubble(`初始化异常：${err && err.message ? err.message : String(err)}`, "error");
+          showBubble(
+            t("initException", { err: err && err.message ? err.message : String(err) }),
+            "error"
+          );
         }
       }
 
-      // Event bindings: Tabs switch view & save draft ONLY; "更新并应用" applies & restarts/launches
+      // Event bindings: Tabs switch view & save draft ONLY; "Update & Apply" applies & restarts/launches
       el.btnOfficial.addEventListener("click", () => handleTabSelect("official"));
       el.btnProxy.addEventListener("click", () => handleTabSelect("proxy"));
       el.applyProxyBtn.addEventListener("click", handleApplyClick);
+      el.langBtnZh.addEventListener("click", () => applyLanguage("zh-CN", true, true));
+      el.langBtnEn.addEventListener("click", () => applyLanguage("en", true, true));
 
       el.apiKeyInput.addEventListener("blur", saveDraftQuietly);
       el.modelSelect.addEventListener("change", saveDraftQuietly);
