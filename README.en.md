@@ -11,7 +11,7 @@ A lightweight Windows desktop utility built with Python + `pywebview` for one-cl
 ## Features
 
 - **Frosted-Glass UI & Bilingual i18n (ZH / EN)**: Fixed `780×500` window built with 100% offline standard CSS (zero external CDN dependencies), instant `中 / EN` language toggle persisted locally, macOS-style segmented control, API key mask/reveal toggle, and preset model selector (`gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-helium`, plus thinking effort levels).
-- **Custom Model Manager (No Rebuild Required)**: Click `+ Custom Models` to batch-enter multiple model IDs (newline or comma separated, with optional `-low / -medium / -high / -xhigh` thinking effort expansion). Automatically probes reachability on the Micu gateway and adds reachable models to the dropdown list and `admin_settings.json`. Also supports one-click gateway sync and manual confirmation fallback if `vip_3_anti` returns 403 for external probes.
+- **Custom Model Manager (No Rebuild Required)**: Click `+ Custom Models` to batch-enter multiple model IDs (newline or comma separated, with optional `-low / -medium / -high / -xhigh` thinking effort expansion) and add them straight to the dropdown list and `admin_settings.json`. Also supports one-click **Sync GitHub Presets** from [`models.json`](./models.json) — when new models launch, just edit `models.json` on GitHub without rebuilding the `.exe`.
 - **4-State Character Portraits**: Built-in Gemini-chan portraits (idle / proxy / official / error) with SVG fallback and hot-swap override via `ui/assets/*.png` next to the executable.
 - **Automatic UAC Elevation & Clean Config Handling**: Safely reads/writes `C:\ProgramData\Antigravity\admin_settings.json` (UTF-8 without BOM) and cleans up the file and empty parent folder when switching back to Official mode.
 - **Smart Client Lifecycle Management**:
@@ -43,6 +43,7 @@ antigravity-switcher/
 ├── docs/
 │   └── preview.png               # README UI preview (not bundled into exe)
 ├── main.py                       # Backend entry, UAC elevation, SwitcherAPI, process/path discovery
+├── models.json                   # Remote preset model catalog (edit on GitHub for hot sync)
 ├── requirements.txt              # Python dependencies
 ├── AntigravitySwitcher.spec      # PyInstaller packaging spec
 ├── scripts/verify_ci.py          # CI UI & packaged exe verification script

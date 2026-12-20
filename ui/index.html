@@ -1319,7 +1319,7 @@
       <div class="modal-head">
         <div>
           <div id="modelModalTitle" class="modal-title" data-i18n="modalTitle">自定义模型管理</div>
-          <div class="modal-subtitle" data-i18n="modalSubtitle">支持一次填多个模型（换行或逗号分隔），测通后自动加入总列表并写入配置</div>
+          <div class="modal-subtitle" data-i18n="modalSubtitle">支持一次手填多个模型（换行或逗号分隔），加入后自动写入配置；也可从 GitHub 同步最新预设</div>
         </div>
         <button id="closeModelModalBtn" type="button" class="modal-close-btn" aria-label="关闭" data-i18n-aria="closeLabel">&times;</button>
       </div>
@@ -1340,9 +1340,8 @@
       </div>
 
       <div class="modal-actions">
-        <button id="verifyAddModelsBtn" type="button" class="apply-btn" data-i18n="verifyAddBtn">测试连通并加入</button>
-        <button id="syncRemoteModelsBtn" type="button" class="secondary-btn" data-i18n="syncRemoteBtn">从网关同步</button>
-        <button id="forceAddModelsBtn" type="button" class="warn-btn hidden" data-i18n="forceAddBtn">仍加入总列表</button>
+        <button id="addModelsBtn" type="button" class="apply-btn" data-i18n="addModelsBtn">加入总列表</button>
+        <button id="syncGithubModelsBtn" type="button" class="secondary-btn" data-i18n="syncGithubBtn">从 GitHub 同步预设</button>
       </div>
 
       <div id="modalResultBox" class="modal-result hidden">
@@ -1389,7 +1388,7 @@
           apiKeyPlaceholder: "输入你的米醋 API Key (sk-...)",
           toggleKeyTitle: "显示 / 隐藏 API Key",
           modelLabel: "默认模型 (defaultModelId)",
-          manageModelsTitle: "手填自定义模型并测连通加入总列表",
+          manageModelsTitle: "批量手填自定义模型或从 GitHub 同步预设",
           manageModelsEmpty: "+ 自定义模型",
           manageModelsCount: "+ 自定义 ({count})",
           optGroupBase: "默认模型（可在 IDE / CLI 内切换思考强度）",
@@ -1402,12 +1401,11 @@
           fallbackReplace: "可替换",
           closeLabel: "关闭",
           modalTitle: "自定义模型管理",
-          modalSubtitle: "支持一次填多个模型（换行或逗号分隔），测通后自动加入总列表并写入配置",
+          modalSubtitle: "支持一次手填多个模型（换行或逗号分隔），加入后自动写入配置；也可从 GitHub 同步最新预设",
           customModelsPlaceholder: "输入一个或多个模型 ID，例如：\ngemini-helium-low, gemini-helium-high\ngemini-4-lithium",
           expandEfforts: "自动展开思考强度 (-low / -medium / -high / -xhigh)",
-          verifyAddBtn: "测试连通并加入",
-          syncRemoteBtn: "从网关同步",
-          forceAddBtn: "仍加入总列表",
+          addModelsBtn: "加入总列表",
+          syncGithubBtn: "从 GitHub 同步预设",
           customListTitle: "已添加的自定义模型 ({count})",
           emptyChips: "暂无自定义模型，在上方添加后会自动持久化保存。",
           removeChipTitle: "移除 {model}",
@@ -1425,17 +1423,15 @@
           noBackend: "未连接到 Python 后端，请通过 main.py 启动程序。",
           enterOneModel: "请先输入至少一个模型名称（可用换行或逗号分隔多个）。",
           addingCustom: "正在将自定义模型加入总列表...",
-          probingModels: "正在连接米醋网关检测模型可用性...",
-          probeFailed: "模型检测失败，请重试。",
+          addFailed: "添加模型失败，请检查输入格式后重试。",
           addedBubble: "已新增 {count} 个模型到总列表（{preview}），点「更新并应用」即可同步给 Antigravity~",
           listJoiner: "、",
           listMoreSuffix: " 等",
-          unreachableSummary: "{prefix} 未连通：{failed}（若确认模型广场已上线，可点「仍加入总列表」）。",
           doneGeneric: "已完成处理。",
-          probeException: "检测异常：{err}",
-          syncingRemote: "正在从米醋网关拉取可用模型目录...",
-          syncFailed: "拉取远端模型失败。",
-          syncedBubble: "从米醋网关同步了 {count} 个新模型到总列表！",
+          addException: "添加异常：{err}",
+          syncingGithub: "正在从 GitHub 拉取最新预设 models.json...",
+          syncFailed: "拉取 GitHub 预设失败，请检查网络连接。",
+          syncedBubble: "已从 GitHub 同步 {count} 个新模型到总列表！点「更新并应用」即可生效~",
           syncDone: "同步完成。",
           syncException: "同步异常：{err}",
           removedModel: "已从总列表移除：{model}",
@@ -1478,7 +1474,7 @@
           apiKeyPlaceholder: "Enter your Micu API Key (sk-...)",
           toggleKeyTitle: "Show / Hide API Key",
           modelLabel: "Default Model (defaultModelId)",
-          manageModelsTitle: "Add custom model IDs and verify connectivity",
+          manageModelsTitle: "Batch-add custom models or sync presets from GitHub",
           manageModelsEmpty: "+ Custom Models",
           manageModelsCount: "+ Custom ({count})",
           optGroupBase: "Base Models (adjustable thinking effort in IDE / CLI)",
@@ -1491,12 +1487,11 @@
           fallbackReplace: "Replaceable:",
           closeLabel: "Close",
           modalTitle: "Custom Model Manager",
-          modalSubtitle: "Enter one or more model IDs (new lines or commas). Reachable models auto-join the list.",
+          modalSubtitle: "Batch-enter model IDs (new lines or commas) to add directly, or sync latest presets from GitHub.",
           customModelsPlaceholder: "Enter one or more model IDs, e.g.:\ngemini-helium-low, gemini-helium-high\ngemini-4-lithium",
           expandEfforts: "Auto-expand thinking efforts (-low / -medium / -high / -xhigh)",
-          verifyAddBtn: "Test & Add",
-          syncRemoteBtn: "Sync from Gateway",
-          forceAddBtn: "Add Anyway",
+          addModelsBtn: "Add to List",
+          syncGithubBtn: "Sync GitHub Presets",
           customListTitle: "Added Custom Models ({count})",
           emptyChips: "No custom models yet. Added models are saved automatically.",
           removeChipTitle: "Remove {model}",
@@ -1514,17 +1509,15 @@
           noBackend: "Not connected to Python backend. Please launch via main.py.",
           enterOneModel: "Please enter at least one model ID (separate with new lines or commas).",
           addingCustom: "Adding custom models to the list...",
-          probingModels: "Probing model availability on Micu gateway...",
-          probeFailed: "Model check failed. Please try again.",
+          addFailed: "Failed to add models. Check model ID format and retry.",
           addedBubble: "Added {count} model(s) to the list ({preview}). Click \"Update & Apply\" to sync to Antigravity~",
           listJoiner: ", ",
           listMoreSuffix: " etc.",
-          unreachableSummary: "{prefix} Unreachable: {failed} (if confirmed in Model Square, click \"Add Anyway\").",
           doneGeneric: "Completed.",
-          probeException: "Check error: {err}",
-          syncingRemote: "Fetching available models from Micu gateway...",
-          syncFailed: "Failed to sync remote models.",
-          syncedBubble: "Synced {count} new model(s) from Micu gateway!",
+          addException: "Add error: {err}",
+          syncingGithub: "Fetching latest models.json from GitHub...",
+          syncFailed: "Failed to fetch GitHub presets. Check your network connection.",
+          syncedBubble: "Synced {count} new model(s) from GitHub! Click \"Update & Apply\" to activate~",
           syncDone: "Sync complete.",
           syncException: "Sync error: {err}",
           removedModel: "Removed from list: {model}",
@@ -1566,7 +1559,6 @@
         savedApiKey: "",
         savedModel: "gemini-4-neon",
         customModels: [],
-        pendingForceRaw: "",
         modalBusy: false,
         exePath: "",
         busy: false,
@@ -1607,9 +1599,8 @@
         closeModelModalBtn: document.getElementById("closeModelModalBtn"),
         customModelsInput: document.getElementById("customModelsInput"),
         expandEffortsCheck: document.getElementById("expandEffortsCheck"),
-        verifyAddModelsBtn: document.getElementById("verifyAddModelsBtn"),
-        syncRemoteModelsBtn: document.getElementById("syncRemoteModelsBtn"),
-        forceAddModelsBtn: document.getElementById("forceAddModelsBtn"),
+        addModelsBtn: document.getElementById("addModelsBtn"),
+        syncGithubModelsBtn: document.getElementById("syncGithubModelsBtn"),
         modalResultBox: document.getElementById("modalResultBox"),
         modalResultText: document.getElementById("modalResultText"),
         customListTitle: document.getElementById("customListTitle"),
@@ -1791,27 +1782,23 @@
 
       function setModalBusy(busy) {
         state.modalBusy = busy;
-        el.verifyAddModelsBtn.disabled = busy;
-        el.syncRemoteModelsBtn.disabled = busy;
-        el.forceAddModelsBtn.disabled = busy;
+        el.addModelsBtn.disabled = busy;
+        el.syncGithubModelsBtn.disabled = busy;
         el.customModelsInput.disabled = busy;
         el.expandEffortsCheck.disabled = busy;
       }
 
-      function showModalResult(text, tone, showForceBtn) {
+      function showModalResult(text, tone) {
         el.modalResultText.textContent = text;
         el.modalResultBox.classList.remove("hidden", "is-ok", "is-warn", "is-error");
         if (tone === "ok") el.modalResultBox.classList.add("is-ok");
         else if (tone === "warn") el.modalResultBox.classList.add("is-warn");
         else if (tone === "error") el.modalResultBox.classList.add("is-error");
-        el.forceAddModelsBtn.classList.toggle("hidden", !showForceBtn);
       }
 
       function openModelModal() {
         if (state.busy) return;
-        state.pendingForceRaw = "";
         el.modalResultBox.classList.add("hidden");
-        el.forceAddModelsBtn.classList.add("hidden");
         renderCustomModelsUI();
         el.modelModal.classList.remove("hidden");
         el.customModelsInput.focus();
@@ -1822,39 +1809,27 @@
         el.modelModal.classList.add("hidden");
       }
 
-      async function handleVerifyAndAddModels(forceAdd) {
+      async function handleAddCustomModels() {
         const api = getApi();
-        if (!api || typeof api.verify_and_add_models !== "function") {
-          showModalResult(t("noBackend"), "error", false);
+        if (!api || typeof api.add_custom_models !== "function") {
+          showModalResult(t("noBackend"), "error");
           return;
         }
-        const raw = forceAdd
-          ? (state.pendingForceRaw || el.customModelsInput.value)
-          : el.customModelsInput.value;
+        const raw = el.customModelsInput.value;
         if (!raw.trim()) {
-          showModalResult(t("enterOneModel"), "error", false);
+          showModalResult(t("enterOneModel"), "error");
           el.customModelsInput.focus();
           return;
         }
 
-        const apiKey = el.apiKeyInput.value.trim();
         const expandEfforts = Boolean(el.expandEffortsCheck.checked);
-
         setModalBusy(true);
-        showModalResult(
-          forceAdd ? t("addingCustom") : t("probingModels"),
-          "neutral",
-          false
-        );
+        showModalResult(t("addingCustom"), "neutral");
 
         try {
-          const res = await api.verify_and_add_models(raw, apiKey, expandEfforts, Boolean(forceAdd));
+          const res = await api.add_custom_models(raw, expandEfforts);
           if (!res || !res.ok) {
-            const canForce = Boolean(res && res.pending_models && res.pending_models.length > 0);
-            if (canForce) {
-              state.pendingForceRaw = res.pending_models.join("\n");
-            }
-            showModalResult((res && res.error) || t("probeFailed"), "error", canForce);
+            showModalResult((res && res.error) || t("addFailed"), "error");
             return;
           }
 
@@ -1866,61 +1841,36 @@
             ensureModelOption(state.savedModel);
             saveDraftQuietly();
             el.customModelsInput.value = "";
-            state.pendingForceRaw = "";
             const preview =
               res.added.slice(0, 3).join(t("listJoiner")) +
               (res.added.length > 3 ? t("listMoreSuffix") : "");
             showBubble(t("addedBubble", { count: res.added.length, preview }), "proxy");
           }
 
-          if (res.blocked_by_policy) {
-            state.pendingForceRaw = (res.pending_models || []).join("\n");
-            showModalResult(res.message, "warn", true);
-            return;
-          }
-
-          const hasUnreachable = Array.isArray(res.unreachable) && res.unreachable.length > 0;
-          if (hasUnreachable) {
-            const failedNames = res.unreachable.map((item) => item.model).join(", ");
-            state.pendingForceRaw = res.unreachable.map((item) => item.model).join("\n");
-            const summary = t("unreachableSummary", {
-              prefix: res.message || "",
-              failed: failedNames,
-            }).trim();
-            showModalResult(summary, res.added && res.added.length ? "warn" : "error", true);
-            return;
-          }
-
-          state.pendingForceRaw = "";
-          showModalResult(res.message || t("doneGeneric"), "ok", false);
+          const hasInvalid = Array.isArray(res.invalid) && res.invalid.length > 0;
+          showModalResult(res.message || t("doneGeneric"), hasInvalid ? "warn" : "ok");
         } catch (err) {
           showModalResult(
-            t("probeException", { err: err && err.message ? err.message : String(err) }),
-            "error",
-            false
+            t("addException", { err: err && err.message ? err.message : String(err) }),
+            "error"
           );
         } finally {
           setModalBusy(false);
         }
       }
 
-      async function handleSyncRemoteModels() {
+      async function handleSyncGithubModels() {
         const api = getApi();
-        if (!api || typeof api.sync_remote_models !== "function") {
-          showModalResult(t("noBackend"), "error", false);
+        if (!api || typeof api.sync_preset_models_from_github !== "function") {
+          showModalResult(t("noBackend"), "error");
           return;
         }
-        const apiKey = el.apiKeyInput.value.trim();
         setModalBusy(true);
-        showModalResult(t("syncingRemote"), "neutral", false);
+        showModalResult(t("syncingGithub"), "neutral");
         try {
-          const res = await api.sync_remote_models(apiKey);
+          const res = await api.sync_preset_models_from_github();
           if (!res || !res.ok) {
-            showModalResult(
-              (res && res.error) || t("syncFailed"),
-              res && res.blocked_by_policy ? "warn" : "error",
-              false
-            );
+            showModalResult((res && res.error) || t("syncFailed"), "error");
             return;
           }
           state.customModels = Array.isArray(res.custom_models) ? res.custom_models : state.customModels;
@@ -1929,12 +1879,11 @@
             ensureModelOption(el.modelSelect.value);
             showBubble(t("syncedBubble", { count: res.added.length }), "proxy");
           }
-          showModalResult(res.message || t("syncDone"), "ok", false);
+          showModalResult(res.message || t("syncDone"), "ok");
         } catch (err) {
           showModalResult(
             t("syncException", { err: err && err.message ? err.message : String(err) }),
-            "error",
-            false
+            "error"
           );
         } finally {
           setModalBusy(false);
@@ -1952,13 +1901,12 @@
             renderCustomModelsUI();
             state.savedModel = res.default_model || "gemini-4-neon";
             ensureModelOption(state.savedModel);
-            showModalResult(t("removedModel", { model: modelId }), "ok", false);
+            showModalResult(t("removedModel", { model: modelId }), "ok");
           }
         } catch (err) {
           showModalResult(
             t("removeFailed", { err: err && err.message ? err.message : String(err) }),
-            "error",
-            false
+            "error"
           );
         } finally {
           setModalBusy(false);
@@ -2344,9 +2292,8 @@
           closeModelModal();
         }
       });
-      el.verifyAddModelsBtn.addEventListener("click", () => handleVerifyAndAddModels(false));
-      el.forceAddModelsBtn.addEventListener("click", () => handleVerifyAndAddModels(true));
-      el.syncRemoteModelsBtn.addEventListener("click", handleSyncRemoteModels);
+      el.addModelsBtn.addEventListener("click", handleAddCustomModels);
+      el.syncGithubModelsBtn.addEventListener("click", handleSyncGithubModels);
 
       el.toggleKeyBtn.addEventListener("click", () => {
         const isPassword = el.apiKeyInput.type === "password";

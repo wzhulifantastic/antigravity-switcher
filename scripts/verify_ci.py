@@ -32,8 +32,8 @@ def check_ui() -> None:
         "api.switch_to_proxy",
         "api.switch_to_official",
         "api.capture_running_client",
-        "api.verify_and_add_models",
-        "api.sync_remote_models",
+        "api.add_custom_models",
+        "api.sync_preset_models_from_github",
         "api.remove_custom_model",
         "api.set_language",
     ]
@@ -57,6 +57,7 @@ def check_exe() -> None:
     names = [k.replace("\\", "/") for k in reader.toc.keys()]
     for req in (
         "ui/index.html",
+        "models.json",
         "ui/assets/idle.png",
         "ui/assets/proxy_mode.png",
         "ui/assets/official_mode.png",

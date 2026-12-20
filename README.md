@@ -11,7 +11,7 @@
 ## 主要特性
 
 - **苹果风格毛玻璃 UI & 中英双语（i18n）**：固定 `780×500` 窗口，纯离线标准 CSS（无外部 CDN 依赖），右上角支持「中 / EN」一键切换并自动记忆语言偏好，macOS 分段切换控制器，API Key 掩码/明文切换，预设模型下拉选择（含 `gemini-4-neon`、`gemini-4-hydrogen`、`gemini-4-carbon`、`gemini-helium` 及思考强度档位）。
-- **自定义模型管理（免重打包扩展）**：点击「+ 自定义模型」支持一次手填多个模型 ID（换行或逗号分隔、可选自动展开思考强度后缀），自动向米醋网关测试连通性并将可用模型加入总列表与 `admin_settings.json`；也支持一键从网关同步目录或在 `vip_3_anti` 403 策略限制时手动确认加入。
+- **自定义模型管理（免重打包扩展）**：点击「+ 自定义模型」支持一次手填多个模型 ID（换行或逗号分隔、可选自动展开思考强度后缀），直接去重校验并加入总列表与 `admin_settings.json`；也支持点击「从 GitHub 同步预设」一键拉取仓库中的 [`models.json`](./models.json) 更新，以后上新模型只需修改 GitHub 上的 `models.json`，无需重新打包 `.exe`。
 - **四态立绘联动**：内置 Gemini 娘立绘（待机 / 中转模式 / 官方直连 / 错误提示），并支持通过同级目录 `ui/assets/*.png` 热替换。
 - **自动 UAC 提权与安全配置读写**：读写 `C:\ProgramData\Antigravity\admin_settings.json`（UTF-8 无 BOM），切回官方模式时自动清理配置与空目录。
 - **智能客户端管理**：
@@ -43,6 +43,7 @@ antigravity-switcher/
 ├── docs/
 │   └── preview.png               # README 界面预览图（不打入 exe）
 ├── main.py                       # 后端入口、UAC 提权、SwitchAPI、进程与路径探测
+├── models.json                   # 远端模型预设清单（GitHub 网页更新即可热同步，免重打包）
 ├── requirements.txt              # Python 依赖
 ├── AntigravitySwitcher.spec      # PyInstaller 打包配置
 ├── scripts/verify_ci.py          # CI 静态与打包校验脚本

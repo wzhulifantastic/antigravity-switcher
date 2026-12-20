@@ -543,26 +543,17 @@ class TestSwitcherAPI(unittest.TestCase):
         with mock.patch.object(main.os, "name", "nt"):
             self.assertFalse(self.api._launch_unelevated_windows(r"C:\Apps,Inc\Antigravity.exe"))
 
-    def test_verify_and_add_models_batch_catalog_auto_adds_reachable_only(self):
-        remote_catalog = {
-            "status": "ok",
-            "models": ["gemini-4-neon", "gemini-helium", "gemini-4-lithium"],
-            "source": "https://www.micuapi.ai/v1beta/models",
-            "error": "",
-        }
-        with mock.patch.object(self.api, "_fetch_remote_catalog", return_value=remote_catalog):
-            res = self.api.verify_and_add_models(
-                "gemini-4-lithium, gemini-helium-high\ngemini-fake-999; gemini-helium",
-                api_key="sk-test-key",
-            )
+    def test_add_custom_models_batch_and_sync_to_admin_config(self):
+        res = self.api.add_custom_models(
+            "gemini-4-lithium, gemini-helium-high\ngemini-helium; bad model!",
+            expand_efforts=False,
+        )
 
         self.assertTrue(res["ok"])
-        self.assertFalse(res["blocked_by_policy"])
-        self.assertEqual(res["added"], ["gemini-4-lithium", "gemini-helium-high"])
+        self.assertEqual(res["added"], ["gemini-4-lithium", "gemini-helium-high", "bad"])
         self.assertEqual(res["already_exists"], ["gemini-helium"])
-        self.assertEqual(len(res["unreachable"]), 1)
-        self.assertEqual(res["unreachable"][0]["model"], "gemini-fake-999")
-        self.assertEqual(res["custom_models"], ["gemini-4-lithium", "gemini-helium-high"])
+        self.assertEqual(res["invalid"], ["model!"])
+        self.assertEqual(res["custom_models"], ["gemini-4-lithium", "gemini-helium-high", "bad"])
 
         # Custom models persist and are written into admin_settings.json models.list
         with mock.patch.object(main.psutil, "process_iter", return_value=[]), self._patch_no_discovery():
@@ -574,62 +565,37 @@ class TestSwitcherAPI(unittest.TestCase):
         self.assertIn({"modelId": "gemini-4-lithium"}, admin_data["models"]["list"])
         self.assertIn({"modelId": "gemini-helium-high"}, admin_data["models"]["list"])
 
-    def test_verify_and_add_models_handles_403_policy_and_force_add_with_efforts(self):
-        blocked_catalog = {
-            "status": "blocked",
-            "models": [],
-            "source": "",
-            "error": "403 Forbidden",
-        }
-        with mock.patch.object(self.api, "_fetch_remote_catalog", return_value=blocked_catalog):
-            res = self.api.verify_and_add_models(
-                "gemini-4-beryllium",
-                api_key="sk-vip",
-                expand_efforts=True,
-                force_add=False,
-            )
-
+    def test_add_custom_models_with_effort_expansion(self):
+        res = self.api.add_custom_models("gemini-4-beryllium", expand_efforts=True)
+        expected = [
+            "gemini-4-beryllium",
+            "gemini-4-beryllium-low",
+            "gemini-4-beryllium-medium",
+            "gemini-4-beryllium-high",
+            "gemini-4-beryllium-xhigh",
+        ]
         self.assertTrue(res["ok"])
-        self.assertTrue(res["blocked_by_policy"])
-        self.assertEqual(res["added"], [])
-        self.assertEqual(
-            res["pending_models"],
-            [
-                "gemini-4-beryllium",
-                "gemini-4-beryllium-low",
-                "gemini-4-beryllium-medium",
-                "gemini-4-beryllium-high",
-                "gemini-4-beryllium-xhigh",
-            ],
-        )
+        self.assertEqual(res["added"], expected)
+        self.assertEqual(res["custom_models"], expected)
 
-        forced = self.api.verify_and_add_models(
-            "\n".join(res["pending_models"]),
-            api_key="sk-vip",
-            force_add=True,
-        )
-        self.assertTrue(forced["ok"])
-        self.assertEqual(forced["added"], res["pending_models"])
-        self.assertEqual(forced["custom_models"], res["pending_models"])
-
-    def test_sync_remote_models_and_remove_custom_model(self):
-        remote_catalog = {
+    def test_sync_preset_models_from_github_and_remove_custom_model(self):
+        remote_presets = {
             "status": "ok",
-            "models": ["gemini-4-neon", "gemini-helium", "gemini-5-alpha", "claude-sonnet-5"],
-            "source": "https://www.micuapi.ai/v1/models",
+            "models": ["gemini-4-neon", "gemini-helium", "gemini-5-alpha", "gemini-5-alpha-high"],
+            "source": main.REMOTE_MODELS_URLS[0],
             "error": "",
         }
-        with mock.patch.object(self.api, "_fetch_remote_catalog", return_value=remote_catalog):
-            sync_res = self.api.sync_remote_models("sk-sync")
+        with mock.patch.object(self.api, "_fetch_github_preset_models", return_value=remote_presets):
+            sync_res = self.api.sync_preset_models_from_github()
 
         self.assertTrue(sync_res["ok"])
-        self.assertEqual(sync_res["added"], ["gemini-5-alpha"])
-        self.assertEqual(sync_res["custom_models"], ["gemini-5-alpha"])
+        self.assertEqual(sync_res["added"], ["gemini-5-alpha", "gemini-5-alpha-high"])
+        self.assertEqual(sync_res["custom_models"], ["gemini-5-alpha", "gemini-5-alpha-high"])
 
         self.api.save_draft_settings("sk-sync", "gemini-5-alpha")
         rm_res = self.api.remove_custom_model("gemini-5-alpha")
         self.assertTrue(rm_res["ok"])
-        self.assertEqual(rm_res["custom_models"], [])
+        self.assertEqual(rm_res["custom_models"], ["gemini-5-alpha-high"])
         self.assertEqual(rm_res["default_model"], "gemini-4-neon")
 
     def test_set_language_persists_and_localizes_backend_messages(self):
